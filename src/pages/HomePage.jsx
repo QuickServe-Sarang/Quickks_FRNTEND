@@ -8,7 +8,8 @@ import { FaWhatsapp } from "react-icons/fa";
 import {
   Zap, Wrench, Bolt, Settings, MapPin, ShieldCheck, ChevronRight, Menu, X, Star,
   Clock, CreditCard, Search, Phone, LocateFixed, Mail, Shield, Award, Sparkles,
-  ArrowRight, ArrowUp, BadgeCheck, CalendarCheck, UserCheck, Wallet, Navigation
+  ArrowRight, ArrowUp, BadgeCheck, CalendarCheck, UserCheck, Wallet, Navigation,
+  BriefcaseBusiness, Layers, ListChecks, Info, PhoneCall
 } from "lucide-react";
 import {
   Box, Container, Typography, Button, IconButton, Drawer, List, ListItemButton, ListItemText,
@@ -24,12 +25,12 @@ const CONTACT = {
   PHONE_DISPLAY: env.VITE_SUPPORT_PHONE_DISPLAY || "+91 93713 65677",
   PHONE_TEL: env.VITE_SUPPORT_PHONE_TEL || "+919371365677",
   WHATSAPP_NUMBER: env.VITE_WHATSAPP_NUMBER || "919371365677",
-  EMAIL: env.VITE_SUPPORT_EMAIL || "connect@quickks.in",
+  EMAIL: "connect@quickks.in",
   DOMAIN: "www.quickks.in",
 };
 
-const FONT = '"Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif';
-const HEAD = '"Sora", "Inter", "Segoe UI", sans-serif';
+const FONT = '"Plus Jakarta Sans", "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif';
+const HEAD = '"Outfit", "Plus Jakarta Sans", "Segoe UI", sans-serif';
 const EXIT_KEY = "quickks_exit_shown_v82";
 const LOCATION_KEY = "quickks_location_v82";
 const DEFAULT_STATS = { totalCustomers: 8452, totalProviders: 1532, averageRating: 4.8, satisfactionRate: 99.9 };
@@ -70,9 +71,9 @@ const fadeUp = keyframes`
   to { opacity: 1; transform: translateY(0); }
 `;
 const pulse = keyframes`
-  0% { box-shadow: 0 0 0 0 rgba(198,242,78,0.65); }
-  70% { box-shadow: 0 0 0 8px rgba(198,242,78,0); }
-  100% { box-shadow: 0 0 0 0 rgba(198,242,78,0); }
+  0% { box-shadow: 0 0 0 0 rgba(25,169,148,0.38); }
+  70% { box-shadow: 0 0 0 8px rgba(25,169,148,0); }
+  100% { box-shadow: 0 0 0 0 rgba(25,169,148,0); }
 `;
 const dash = keyframes`
   to { stroke-dashoffset: -40; }
@@ -80,21 +81,21 @@ const dash = keyframes`
 
 /* ───────── Quickks tokens ───────── */
 const C = {
-  forest: "#0B3D2E",
-  forest2: "#0F4C39",
-  forest3: "#14573F",
-  lime: "#C6F24E",
-  limeDeep: "#A9D92F",
-  limeSoft: "#F0FBCB",
-  cream: "#FFF8EC",
-  creamDeep: "#F6EEDC",
-  ink: "#1A1A1A",
-  text: "#1A1A1A",
-  muted: "#5B6B63",
-  line: "#E6E0D0",
+  forest: "#14283F",
+  forest2: "#1D3D58",
+  forest3: "#285B78",
+  lime: "#19A994",
+  limeDeep: "#128575",
+  limeSoft: "#E7F6F2",
+  cream: "#F6F8FB",
+  creamDeep: "#EDF2F7",
+  ink: "#1E293B",
+  text: "#1E293B",
+  muted: "#64748B",
+  line: "#E2E8F0",
   white: "#FFFFFF",
-  shadow: "0 1px 2px rgba(11,61,46,0.05), 0 8px 24px -12px rgba(11,61,46,0.14)",
-  shadowHover: "0 2px 4px rgba(11,61,46,0.06), 0 24px 44px -18px rgba(11,61,46,0.28)",
+  shadow: "0 2px 8px rgba(20,40,63,0.05), 0 12px 28px -18px rgba(20,40,63,0.18)",
+  shadowHover: "0 12px 34px -16px rgba(20,40,63,0.26)",
 };
 
 const PrimaryButton = styled(Button)({
@@ -106,10 +107,10 @@ const PrimaryButton = styled(Button)({
   fontFamily: FONT,
   fontSize: 15,
   letterSpacing: 0,
-  boxShadow: `0 1px 0 rgba(255,255,255,0.12) inset, 0 6px 16px -6px rgba(11,61,46,0.6)`,
+  boxShadow: `0 1px 0 rgba(255,255,255,0.12) inset, 0 6px 16px -6px rgba(16,42,67,0.6)`,
   padding: "10px 22px",
   transition: "all 0.2s ease",
-  "&:hover": { background: C.forest2, transform: "translateY(-1px)", boxShadow: `0 1px 0 rgba(255,255,255,0.12) inset, 0 12px 22px -8px rgba(11,61,46,0.6), 0 0 0 3px ${C.lime}55` },
+  "&:hover": { background: C.forest2, transform: "translateY(-1px)", boxShadow: `0 1px 0 rgba(255,255,255,0.12) inset, 0 12px 22px -8px rgba(16,42,67,0.6), 0 0 0 3px ${C.lime}55` },
   "&:active": { transform: "translateY(0)" },
   "&:focus-visible": { outline: `2px solid ${C.limeDeep}`, outlineOffset: 2 },
   "&.Mui-disabled": { background: "#E7E5DC", color: "#9A9A8E", boxShadow: "none" },
@@ -123,10 +124,10 @@ const AccentButton = styled(Button)({
   fontWeight: 800,
   fontFamily: FONT,
   fontSize: 15,
-  boxShadow: "0 8px 20px -8px rgba(198,242,78,0.8)",
+  boxShadow: "0 8px 20px -8px rgba(25,169,148,0.42)",
   padding: "10px 22px",
   transition: "all 0.2s ease",
-  "&:hover": { background: "#D5F876", transform: "translateY(-1px)", boxShadow: "0 12px 26px -8px rgba(198,242,78,0.9)" },
+  "&:hover": { background: "#36BBA8", transform: "translateY(-1px)", boxShadow: "0 12px 26px -8px rgba(25,169,148,0.5)" },
   "&:focus-visible": { outline: "2px solid #fff", outlineOffset: 2 },
   "&.Mui-disabled": { background: "#E7E5DC", color: "#9A9A8E", boxShadow: "none" },
 });
@@ -183,21 +184,26 @@ const NavLinkBtn = styled("button")({
   color: C.ink,
   font: "inherit",
   fontFamily: FONT,
-  fontSize: 14.5,
-  fontWeight: 600,
-  padding: "8px 14px",
+  fontSize: 13,
+  fontWeight: 650,
+  whiteSpace: "nowrap",
+  flexShrink: 0,
+  padding: "8px 6px",
   borderRadius: 10,
   cursor: "pointer",
   transition: "background 0.2s, color 0.2s",
   "&:hover": { background: C.limeSoft, color: C.forest },
   "&:focus-visible": { outline: `2px solid ${C.limeDeep}` },
 });
+
 const NavLinkRouter = styled(Link)({
   color: C.ink,
   fontFamily: FONT,
-  fontSize: 14.5,
-  fontWeight: 600,
-  padding: "8px 14px",
+  fontSize: 13,
+  fontWeight: 650,
+  whiteSpace: "nowrap",
+  flexShrink: 0,
+  padding: "8px 6px",
   borderRadius: 10,
   textDecoration: "none",
   transition: "background 0.2s, color 0.2s",
@@ -239,17 +245,17 @@ const FloatingContactButton = styled(Fab)({
 
 /* Palette-only tints (forest / lime / cream) */
 const DEFAULT_SERVICES = [
-  { id: 1, icon: <Zap size={38} color={C.forest} strokeWidth={2.1} />, title: "Electrician", description: "Fans, wiring, switchboards and emergency fixes. Verified pros in 30 min.", color: "#EAF9B8", popular: true },
-  { id: 2, icon: <Wrench size={38} color={C.forest} strokeWidth={2.1} />, title: "Appliance Repair", description: "Fridge, washing machine and home appliances. Warranty backed.", color: "#DCEFE4" },
-  { id: 3, icon: <Bolt size={38} color={C.forest} strokeWidth={2.1} />, title: "Power Backup", description: "Inverter and generator installation. 24/7 emergency support.", color: "#F6EDCF" },
-  { id: 4, icon: <Settings size={38} color={C.forest} strokeWidth={2.1} />, title: "Smart Home", description: "Smart devices, automation and premium setups. Certified experts.", color: "#E2ECCB" },
+  { id: 1, icon: <Zap size={38} color={C.forest} strokeWidth={2.1} />, title: "Electrician", description: "Fans, wiring, switchboards and emergency fixes. Verified pros in 30 min.", color: "#E6F7FA", popular: true },
+  { id: 2, icon: <Wrench size={38} color={C.forest} strokeWidth={2.1} />, title: "Appliance Repair", description: "Fridge, washing machine and home appliances. Warranty backed.", color: "#E8F0FA" },
+  { id: 3, icon: <Bolt size={38} color={C.forest} strokeWidth={2.1} />, title: "Power Backup", description: "Inverter and generator installation. 24/7 emergency support.", color: "#EDF3F8" },
+  { id: 4, icon: <Settings size={38} color={C.forest} strokeWidth={2.1} />, title: "Smart Home", description: "Smart devices, automation and premium setups. Certified experts.", color: "#E6F0F7" },
 ];
 
 const Footer = lazy(() => import("../components/Footer").catch(() => ({
   default: () => (
     <Box sx={{ py: 4, textAlign: "center", bgcolor: C.forest }}>
       <Container maxWidth="lg">
-        <Typography sx={{ color: "rgba(255,255,255,0.6)", fontSize: 13, fontFamily: FONT }}>© {new Date().getFullYear()} Quickks. {CONTACT.EMAIL}</Typography>
+        <Typography sx={{ color: "rgba(255,255,255,0.6)", fontSize: 13, fontFamily: FONT }}>© {new Date().getFullYear()} Quickks. <Box component="a" href={`mailto:${CONTACT.EMAIL}`} sx={{ color: "inherit", textDecoration: "underline" }}>{CONTACT.EMAIL}</Box></Typography>
       </Container>
     </Box>
   ),
@@ -278,11 +284,11 @@ function LiveDot({ size = 9, reduced }) {
   return <Box component="span" aria-hidden="true" sx={{ display: "inline-block", width: size, height: size, borderRadius: "50%", bgcolor: C.lime, animation: reduced ? "none" : `${pulse} 2s infinite`, flexShrink: 0 }} />;
 }
 
-/* Logo: wordmark with lime dot */
-function Wordmark({ light = false }) {
+/* Logo: wordmark with capital Q and a teal dot */
+function Wordmark({ light = false, size = 24 }) {
   return (
-    <Typography component="span" sx={{ fontFamily: HEAD, fontWeight: 800, fontSize: 24, letterSpacing: "-0.04em", color: light ? "#fff" : C.forest, display: "inline-flex", alignItems: "baseline" }}>
-      quickks<Box component="span" sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: C.lime, border: light ? "none" : `1.5px solid ${C.forest}`, ml: "2px", display: "inline-block" }} />
+    <Typography component="span" sx={{ fontFamily: HEAD, fontWeight: 800, fontSize: size, letterSpacing: "-0.035em", color: light ? "#fff" : C.forest, display: "inline-flex", alignItems: "baseline", lineHeight: 1 }}>
+      Quickks<Box component="span" sx={{ width: size * 0.32, height: size * 0.32, borderRadius: "50%", bgcolor: C.lime, ml: "3px", display: "inline-block" }} />
     </Typography>
   );
 }
@@ -293,7 +299,7 @@ function Headline({ title, hl, reduced, k }) {
   const before = idx >= 0 ? title.slice(0, idx) : title;
   const after = idx >= 0 ? title.slice(idx + hl.length) : "";
   return (
-    <Typography key={k} component="h1" sx={{ color: "#fff", fontFamily: HEAD, fontWeight: 800, fontSize: { xs: "2.15rem", sm: "2.8rem", lg: "3.35rem" }, lineHeight: 1.1, letterSpacing: "-0.03em", animation: reduced ? "none" : `${fadeUp} 0.55s ease-out` }}>
+    <Typography key={k} component="h1" sx={{ color: "#fff", fontFamily: HEAD, fontWeight: 700, fontSize: { xs: "2.15rem", sm: "2.8rem", lg: "3.35rem" }, lineHeight: 1.12, letterSpacing: "-0.02em", animation: reduced ? "none" : `${fadeUp} 0.55s ease-out` }}>
       {before}
       {idx >= 0 && (
         <Box component="span" sx={{ position: "relative", display: "inline-block", color: C.lime }}>
@@ -313,7 +319,7 @@ function ServiceCard({ s, fallbackRating, onBook, onDetails }) {
   const rating = s.rating || fallbackRating;
   return (
     <Box
-      sx={{ display: "flex", flexDirection: "column", height: "100%", bgcolor: "#fff", border: `1px solid ${C.line}`, borderRadius: "20px", p: 2.4, boxShadow: C.shadow, transition: "all 0.25s ease", animation: `${fadeUp} 0.45s ease-out`, "&:hover": { transform: "translateY(-5px)", boxShadow: `${C.shadowHover}, 0 0 0 4px ${C.lime}55`, borderColor: C.forest }, "&:hover .svc-icon": { transform: "rotate(-6deg) scale(1.06)" } }}
+      sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 365, bgcolor: "#fff", border: `1px solid ${C.line}`, borderRadius: "22px", p: 2.7, boxShadow: C.shadow, transition: "all 0.25s ease", animation: `${fadeUp} 0.45s ease-out`, "&:hover": { transform: "translateY(-5px)", boxShadow: `${C.shadowHover}, 0 0 0 4px ${C.lime}55`, borderColor: C.forest }, "&:hover .svc-icon": { transform: "rotate(-6deg) scale(1.06)" } }}
     >
       <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", mb: 2 }}>
         <Box className="svc-icon" sx={{ width: 68, height: 68, borderRadius: "18px", bgcolor: s.color, display: "grid", placeItems: "center", transition: "transform 0.3s ease" }}>{s.icon}</Box>
@@ -332,7 +338,7 @@ function ServiceCard({ s, fallbackRating, onBook, onDetails }) {
           <Box component="span" sx={{ fontSize: 13, color: C.muted, fontWeight: 500, fontFamily: FONT }}>Starting </Box>₹{s.price}
         </Typography>
       )}
-      <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.6, alignSelf: "flex-start", color: C.forest, bgcolor: C.limeSoft, borderRadius: 999, px: 1.3, py: 0.45, fontSize: 12, fontWeight: 700, mb: 2, fontFamily: FONT }}><Clock size={13} /> 60 min arrival • Warranty</Box>
+      <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.6, alignSelf: "flex-start", color: C.forest, bgcolor: C.limeSoft, borderRadius: 999, px: 1.3, py: 0.45, fontSize: 12, fontWeight: 700, mb: 2, fontFamily: FONT }}><Clock size={13} /> 30 min arrival • Warranty</Box>
       <Stack direction="row" spacing={1}>
         <PrimaryButton fullWidth size="small" onClick={() => onBook(s)}>Book now</PrimaryButton>
         <IconButton aria-label={`Details for ${s.title}`} onClick={() => onDetails(s)} sx={{ border: `1px solid ${C.line}`, borderRadius: "12px", width: 42, color: C.forest, "&:hover": { bgcolor: C.limeSoft, borderColor: C.forest } }}><ArrowRight size={18} /></IconButton>
@@ -352,6 +358,8 @@ export default function HomePage() {
   const servicesRef = useRef(null);
   const featuresRef = useRef(null);
   const howRef = useRef(null);
+  // Section to scroll to once the side menu has finished closing
+  const pendingScrollRef = useRef(null);
 
   const readSavedLocation = () => {
     const saved = storage.get("local", LOCATION_KEY) || "";
@@ -364,6 +372,7 @@ export default function HomePage() {
   const [showLocationDialog, setShowLocationDialog] = useState(false);
   const [manualLocation, setManualLocation] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeNav, setActiveNav] = useState("");
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
   const [showExitIntent, setShowExitIntent] = useState(false);
   const [exitEmail, setExitEmail] = useState("");
@@ -531,6 +540,26 @@ export default function HomePage() {
     ref?.current?.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
   }, [prefersReducedMotion]);
 
+  /* Side menu: click an item → close the menu → scroll to that section (or open the page) */
+  const handleNavClick = useCallback((item) => {
+    setActiveNav(item.label);
+    if (item.to) {
+      pendingScrollRef.current = null;
+      setMobileMenuOpen(false);
+      navigate(item.to);
+      return;
+    }
+    pendingScrollRef.current = item.ref || null;
+    setMobileMenuOpen(false);
+  }, [navigate]);
+
+  // Runs after the drawer has fully closed, so the page can scroll again
+  const handleDrawerExited = useCallback(() => {
+    const ref = pendingScrollRef.current;
+    pendingScrollRef.current = null;
+    if (ref) scrollToSection(ref);
+  }, [scrollToSection]);
+
   const handleWhatsApp = useCallback(() => {
     const text = encodeURIComponent(`Hi Quickks Team, I need help${location ? ` in ${location}` : ""}. Contact: ${CONTACT.EMAIL}`);
     window.open(`https://wa.me/${CONTACT.WHATSAPP_NUMBER}?text=${text}`, "_blank", "noopener,noreferrer");
@@ -588,7 +617,7 @@ export default function HomePage() {
 
   const features = useMemo(() => [
     { icon: <ShieldCheck size={24} />, title: "Verified professionals", description: "Aadhaar verified, background checked, rated by 10k+ customers. Your safety is our priority." },
-    { icon: <Clock size={24} />, title: "Fast 60-min response", description: "Book in 1 minute. Nearby expert reaches you within 60 minutes, 24/7." },
+    { icon: <Clock size={24} />, title: "Fast 30-min response", description: "Book in 1 minute. Nearby expert reaches you within 30 minutes, 24/7." },
     { icon: <Award size={24} />, title: "Warranty + Guarantee", description: "Up to 90-day warranty, satisfaction guarantee. If not right, we fix it free." },
     { icon: <CreditCard size={24} />, title: "Secure payments", description: "UPI, Cards, NetBanking, Wallets, COD. 256-bit SSL, up to ₹10K protection." },
   ], []);
@@ -602,19 +631,21 @@ export default function HomePage() {
   const statsData = useMemo(() => {
     const placeholder = "–";
     return [
-      { value: isLoadingStats ? placeholder : formatCount(liveStats.totalCustomers), label: "Happy customers" },
-      { value: isLoadingStats ? placeholder : formatCount(liveStats.totalProviders), label: "Verified experts", live: true },
+      { value: "1K+", label: "Happy customers" },
+      { value: "1K+", label: "Verified experts", live: true },
       { value: isLoadingStats ? placeholder : `${Number(liveStats.averageRating).toFixed(1)}`, label: "Average rating", stars: true },
       { value: isLoadingStats ? placeholder : `${Number(liveStats.satisfactionRate).toFixed(0)}%`, label: "Satisfaction" },
     ];
   }, [liveStats, isLoadingStats]);
 
+  /* Side menu items: Services, How it works, Why Quickks, Careers, About, Contact */
   const navItems = useMemo(() => [
-    { label: "Services", ref: servicesRef },
-    { label: "How it works", ref: howRef },
-    { label: "Why Quickks", ref: featuresRef },
-    { label: "About", to: "/about" },
-    { label: "Contact", to: "/contact" },
+    { label: "Services", icon: <Layers size={19} />, hint: "Electrician, repair & more", ref: servicesRef },
+    { label: "How it works", icon: <ListChecks size={19} />, hint: "Book in 3 simple steps", ref: howRef },
+    { label: "Why Quickks", icon: <ShieldCheck size={19} />, hint: "Verified, fast, warranty backed", ref: featuresRef },
+    { label: "Careers", icon: <BriefcaseBusiness size={19} />, hint: "Grow with our team", to: "/careers" },
+    { label: "About", icon: <Info size={19} />, hint: "Know more about Quickks", to: "/about" },
+    { label: "Contact", icon: <PhoneCall size={19} />, hint: "We are happy to help", to: "/contact" },
   ], []);
 
   const categories = useMemo(() => ["All", ...Array.from(new Set(services.map((s) => s.title).filter(Boolean)))], [services]);
@@ -634,7 +665,7 @@ export default function HomePage() {
   }, [services, query, category, sortBy, liveStats.averageRating]);
 
   const heroSlides = useMemo(() => [
-    { title: "Trusted home services, at your door in 60 minutes", hl: "Trusted", text: "Verified electricians, appliance repair & more. Ratings, secure pay, warranty. Support: connect@quickks.in", tag: "60-min response" },
+    { title: "Trusted home services, at your door in 30 minutes", hl: "Trusted", text: "Verified electricians, appliance repair & more. Ratings, secure pay, warranty. Support: connect@quickks.in", tag: "30-min response" },
     { title: "Get ₹100 off your first booking today", hl: "₹100", text: "Create free account, save instantly. Verified pros, SSL secure, no surprises.", tag: "New customer offer" },
     { title: "Power cut? Appliance down? We are on it ⚡", hl: "Power", text: "Emergency fixes from nearby experts who reach fast. Call +91 93713 65677", tag: "Emergency help" },
   ], []);
@@ -665,7 +696,7 @@ export default function HomePage() {
   const sectionHeading = (eyebrow, title, sub, light = false) => (
     <Box sx={{ mb: 5, textAlign: { xs: "left", md: "center" } }}>
       <Typography sx={{ display: "inline-flex", alignItems: "center", gap: 0.8, color: light ? C.forest : C.lime, bgcolor: light ? C.lime : C.forest, fontSize: 12, fontWeight: 800, letterSpacing: 1.2, textTransform: "uppercase", px: 1.6, py: 0.5, borderRadius: 999, mb: 1.6, fontFamily: FONT }}>{eyebrow}</Typography>
-      <Typography component="h2" sx={{ fontSize: { xs: 26, md: 38 }, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.15, fontFamily: HEAD, color: light ? "#fff" : C.forest }}>{title}</Typography>
+      <Typography component="h2" sx={{ fontSize: { xs: 26, md: 38 }, fontWeight: 700, letterSpacing: "-0.035em", lineHeight: 1.15, fontFamily: HEAD, color: light ? "#fff" : C.forest }}>{title}</Typography>
       {sub && <Typography sx={{ color: light ? "rgba(255,255,255,0.72)" : C.muted, mt: 1.4, fontSize: { xs: 14.5, md: 16 }, fontFamily: FONT, maxWidth: 640, mx: { md: "auto" }, lineHeight: 1.65 }}>{sub}</Typography>}
     </Box>
   );
@@ -683,12 +714,24 @@ export default function HomePage() {
 
   return (
     <ErrorBoundary>
+      <style>{`
+        html { scroll-behavior: smooth; }
+        body {
+          background: #F6F8FB;
+          font-family: ${FONT};
+          -webkit-font-smoothing: antialiased;
+          -moz-osx-font-smoothing: grayscale;
+          text-rendering: optimizeLegibility;
+        }
+        h1, h2, h3 { font-family: ${HEAD}; }
+        .MuiDialog-paper { box-shadow: 0 24px 80px rgba(20,40,63,.18) !important; }
+      `}</style>
       <Helmet>
-        <title>Quickks – Electrician, Appliance Repair | 60 Min Service | {CONTACT.EMAIL}</title>
-        <meta name="description" content={`Book verified electricians, appliance repair near you. 60min response, secure payment, warranty. Contact ${CONTACT.EMAIL} | ${CONTACT.PHONE_DISPLAY}`} />
+        <title>Quickks – Electrician, Appliance Repair | 30 Min Service | {CONTACT.EMAIL}</title>
+        <meta name="description" content={`Book verified electricians, appliance repair near you. 30min response, secure payment, warranty. Contact ${CONTACT.EMAIL} | ${CONTACT.PHONE_DISPLAY}`} />
         <link rel="canonical" href="https://www.quickks.in/" />
         <meta name="keywords" content="electrician, appliance repair, home services, Pune, Quickks, connect@quickks.in" />
-        <meta property="og:title" content="Quickks – Trusted Home Services in 60 Min" />
+        <meta property="og:title" content="Quickks – Trusted Home Services in 30 Min" />
         <meta property="og:description" content="Verified pros at your door, fast. Book electricians, appliance repair and more." />
         <meta property="og:url" content="https://www.quickks.in/" />
         <meta property="og:type" content="website" />
@@ -696,14 +739,14 @@ export default function HomePage() {
         <meta name="theme-color" content={C.forest} />
         <link rel="preconnect" href="https://nominatim.openstreetmap.org" />
         <script type="application/ld+json">{jsonLd}</script>
-        <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap');`}</style>
+        <style>{`@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap');`}</style>
       </Helmet>
 
       <Box sx={{ minHeight: "100vh", bgcolor: C.cream, fontFamily: FONT, color: C.text, overflowX: "hidden", WebkitFontSmoothing: "antialiased" }}>
         <FloatingContactButton onClick={handleWhatsApp} aria-label="Chat on WhatsApp"><FaWhatsapp size={28} /></FloatingContactButton>
 
         {scrolled && (
-          <Fab size="small" aria-label="Scroll to top" onClick={() => window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" })} sx={{ position: "fixed", bottom: 96, right: 32, zIndex: 1100, bgcolor: C.lime, color: C.forest, "&:hover": { bgcolor: "#D5F876" } }}><ArrowUp size={18} /></Fab>
+          <Fab size="small" aria-label="Scroll to top" onClick={() => window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" })} sx={{ position: "fixed", bottom: 96, right: 32, zIndex: 1100, bgcolor: C.lime, color: C.forest, "&:hover": { bgcolor: "#36BBA8" } }}><ArrowUp size={18} /></Fab>
         )}
 
         {/* ───────── Announcement strip ───────── */}
@@ -713,92 +756,150 @@ export default function HomePage() {
               <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}><Sparkles size={14} color={C.lime} /> Get ₹100 off your first booking</Box>
               <Box sx={{ display: "flex", alignItems: "center", gap: 3 }}>
                 <Box component="a" href={`tel:${CONTACT.PHONE_TEL}`} rel="noopener" sx={{ color: "inherit", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 0.7, "&:hover": { color: C.lime } }}><Phone size={13} /> {CONTACT.PHONE_DISPLAY}</Box>
-                <Box component="a" href={`mailto:${CONTACT.EMAIL}`} rel="noopener" sx={{ color: "inherit", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 0.7, "&:hover": { color: C.lime } }}><Mail size={13} /> {CONTACT.EMAIL}</Box>
+                <Box component="a" href={`mailto:${CONTACT.EMAIL}?subject=${encodeURIComponent("Quickks Support Enquiry")}`} sx={{ color: "inherit", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 0.7, "&:hover": { color: C.lime } }}><Mail size={13} /> {CONTACT.EMAIL}</Box>
               </Box>
             </Container>
           </Box>
         )}
 
-        {/* ───────── Navbar ───────── */}
+        {/* ───────── Navbar: hamburger (left) + logo + actions ───────── */}
         <Box component="header" sx={{ position: "sticky", top: 0, zIndex: 1000, bgcolor: "rgba(255,255,255,0.92)", backdropFilter: "blur(14px) saturate(160%)", borderBottom: `1px solid ${C.line}` }}>
           <Container maxWidth="lg">
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, py: 1.2 }}>
-              <Box component="button" type="button" onClick={() => navigate("/")} aria-label="Quickks home" sx={{ display: "flex", alignItems: "center", gap: 1.1, background: "none", border: "none", cursor: "pointer", p: 0, "&:focus-visible": { outline: `2px solid ${C.limeDeep}`, borderRadius: "8px" } }}>
-                <Box component="img" src={QuickksLogo} alt="" sx={{ width: 38, height: 38, objectFit: "contain", bgcolor: "#fff", border: `1px solid ${C.line}`, borderRadius: "11px", p: "5px" }} />
-                <Wordmark />
+            <Box sx={{ display: "flex", flexWrap: "nowrap", alignItems: "center", gap: { xs: 1, md: 1.2 }, py: 1.2 }}>
+              {/* Hamburger – left side, visible on every screen size */}
+              <IconButton
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open menu"
+                aria-haspopup="true"
+                aria-expanded={mobileMenuOpen}
+                sx={{ color: C.forest, border: `1px solid ${C.line}`, bgcolor: "#fff", borderRadius: "12px", width: 42, height: 42, transition: "all 0.2s", "&:hover": { bgcolor: C.limeSoft, borderColor: C.forest }, "&:focus-visible": { outline: `2px solid ${C.limeDeep}`, outlineOffset: 2 } }}
+              >
+                <Menu size={22} />
+              </IconButton>
+
+              <Box component="button" type="button" onClick={() => navigate("/")} aria-label="Quickks home" sx={{ display: "flex", flexShrink: 0, alignItems: "center", gap: 1.1, background: "none", border: "none", cursor: "pointer", p: 0, "&:focus-visible": { outline: `2px solid ${C.limeDeep}`, borderRadius: "8px" } }}>
+                <Box component="img" src={QuickksLogo} alt="" sx={{ width: 34, height: 34, objectFit: "contain", bgcolor: "#fff", border: `1px solid ${C.line}`, borderRadius: "11px", p: "5px" }} />
+                <Wordmark size={22} />
               </Box>
 
-              {!isMobile && (
-                <Box component="nav" aria-label="Main" sx={{ display: "flex", alignItems: "center", gap: 0.3, mx: "auto" }}>
-                  {navItems.map((item) => (
-                    item.to
-                      ? <NavLinkRouter key={item.label} to={item.to}>{item.label}</NavLinkRouter>
-                      : <NavLinkBtn key={item.label} type="button" onClick={() => scrollToSection(item.ref)}>{item.label}</NavLinkBtn>
-                  ))}
-                </Box>
-              )}
+              {/* Inline links right after the logo (large screens). Smaller screens use the hamburger menu. */}
+              <Box component="nav" aria-label="Primary" sx={{ display: "none", "@media (min-width:1100px)": { display: "flex" }, flexWrap: "nowrap", alignItems: "center", justifyContent: "space-around", flex: 1, gap: 0, ml: 1.2, mr: 0.5, minWidth: 0 }}>
+                {navItems.map((item) => (
+                  item.to
+                    ? <NavLinkRouter key={item.label} to={item.to}>{item.label}</NavLinkRouter>
+                    : <NavLinkBtn key={item.label} type="button" onClick={() => scrollToSection(item.ref)}>{item.label}</NavLinkBtn>
+                ))}
+              </Box>
 
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1, ml: isMobile ? "auto" : 0 }}>
-                <Box component="button" type="button" onClick={() => setShowLocationDialog(true)} aria-label="Change location" sx={{ display: "inline-flex", alignItems: "center", gap: 0.7, bgcolor: C.cream, border: `1px solid ${C.line}`, borderRadius: "10px", px: 1.4, py: 0.8, cursor: "pointer", fontFamily: FONT, fontSize: 13.5, fontWeight: 700, color: C.forest, maxWidth: { xs: 130, md: 170 }, transition: "border-color 0.2s", "&:hover": { borderColor: C.forest }, "&:focus-visible": { outline: `2px solid ${C.limeDeep}` } }}>
+              <Box sx={{ display: "flex", flexWrap: "nowrap", flexShrink: 0, alignItems: "center", gap: 0.8, ml: "auto" }}>
+                <Box component="button" type="button" onClick={() => setShowLocationDialog(true)} aria-label="Change location" sx={{ display: "inline-flex", alignItems: "center", gap: 0.7, bgcolor: C.cream, border: `1px solid ${C.line}`, borderRadius: "10px", px: 1.2, py: 0.8, cursor: "pointer", fontFamily: FONT, fontSize: 13, fontWeight: 700, color: C.forest, maxWidth: { xs: 130, md: 170 }, whiteSpace: "nowrap", flexShrink: 0, transition: "border-color 0.2s", "&:hover": { borderColor: C.forest }, "&:focus-visible": { outline: `2px solid ${C.limeDeep}` } }}>
                   <MapPin size={15} style={{ flexShrink: 0 }} />
                   <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{loadingLocation ? "Detecting…" : location || "Set location"}</Box>
                 </Box>
 
                 {!isMobile && (
                   isAuthenticated ? (
-                    <PrimaryButton onClick={cta.action} size="small" aria-label={cta.label}>{cta.label}</PrimaryButton>
+                    <PrimaryButton onClick={cta.action} size="small" aria-label={cta.label} sx={{ whiteSpace: "nowrap", px: 2.2, fontSize: 14 }}>{cta.label}</PrimaryButton>
                   ) : (
                     <>
                       <NavLinkBtn type="button" onClick={() => navigate("/login")}>Sign in</NavLinkBtn>
-                      <PrimaryButton onClick={() => navigate("/register")} size="small">Get started</PrimaryButton>
+                      <PrimaryButton onClick={() => navigate("/register")} size="small" sx={{ whiteSpace: "nowrap", px: 2.2, fontSize: 14 }}>Get started</PrimaryButton>
                     </>
                   )
-                )}
-
-                {isMobile && (
-                  <IconButton onClick={() => setMobileMenuOpen(true)} aria-label="Open menu" sx={{ color: C.forest, border: `1px solid ${C.line}`, bgcolor: "#fff", borderRadius: "12px" }}><Menu size={20} /></IconButton>
                 )}
               </Box>
             </Box>
           </Container>
         </Box>
 
-        {/* ───────── Drawer ───────── */}
-        <Drawer anchor="right" open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} PaperProps={{ sx: { width: 320, maxWidth: "88vw", bgcolor: C.cream, borderRadius: "24px 0 0 24px" } }}>
-          <Box sx={{ bgcolor: C.forest, color: "#fff", p: 2.4, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <Box>
-              <Typography sx={{ fontWeight: 700, fontFamily: HEAD, fontSize: 15 }}>{isAuthenticated ? `Hello, ${greetingName}` : "Welcome to Quickks"}</Typography>
-              <Typography sx={{ fontSize: 12, color: "rgba(255,255,255,0.6)", fontFamily: FONT }}>{CONTACT.EMAIL}</Typography>
+        {/* ───────── Left side menu ───────── */}
+        <Drawer
+          anchor="left"
+          open={mobileMenuOpen}
+          onClose={() => setMobileMenuOpen(false)}
+          SlideProps={{ onExited: handleDrawerExited }}
+          PaperProps={{ sx: { width: 330, maxWidth: "88vw", bgcolor: "#fff", borderRadius: "0 28px 28px 0", boxShadow: "24px 0 60px -20px rgba(20,40,63,0.35)", display: "flex", flexDirection: "column" } }}
+        >
+          {/* Brand header */}
+          <Box sx={{ position: "relative", overflow: "hidden", background: `linear-gradient(135deg, ${C.forest} 0%, ${C.forest2} 100%)`, color: "#fff", px: 2.6, pt: 2.6, pb: 2.8, "&::after": { content: '""', position: "absolute", width: 170, height: 170, borderRadius: "50%", right: -60, top: -70, background: `radial-gradient(circle, ${C.lime}44, transparent 70%)`, pointerEvents: "none" } }}>
+            <Box sx={{ position: "relative", zIndex: 1, display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2.2 }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1.2 }}>
+                <Box component="img" src={QuickksLogo} alt="" sx={{ width: 42, height: 42, objectFit: "contain", bgcolor: "#fff", borderRadius: "12px", p: "5px" }} />
+                <Wordmark light size={26} />
+              </Box>
+              <IconButton onClick={() => setMobileMenuOpen(false)} aria-label="Close menu" sx={{ color: "#fff", bgcolor: "rgba(255,255,255,0.12)", "&:hover": { bgcolor: "rgba(255,255,255,0.22)" } }}><X size={18} /></IconButton>
             </Box>
-            <IconButton onClick={() => setMobileMenuOpen(false)} aria-label="Close menu" sx={{ color: "#fff", bgcolor: "rgba(255,255,255,0.1)" }}><X size={18} /></IconButton>
+            <Box sx={{ position: "relative", zIndex: 1 }}>
+              <Typography sx={{ fontFamily: HEAD, fontWeight: 700, fontSize: 16 }}>{isAuthenticated ? `Hello, ${greetingName}` : "Welcome to Quickks"}</Typography>
+              <Typography sx={{ fontFamily: FONT, fontSize: 12.5, color: "rgba(255,255,255,0.72)", mt: 0.4 }}>Trusted home services in 30 minutes</Typography>
+            </Box>
           </Box>
-          <List sx={{ py: 1 }}>
-            {navItems.map((item) => (
-              <ListItemButton
-                key={item.label}
-                {...(item.to ? { component: Link, to: item.to } : {})}
-                onClick={() => { setMobileMenuOpen(false); if (item.ref) setTimeout(() => scrollToSection(item.ref), 250); }}
-                sx={{ borderRadius: "12px", mx: 1, mb: 0.4, "&:hover": { bgcolor: C.limeSoft } }}
-              >
-                <ListItemText primary={item.label} primaryTypographyProps={{ fontWeight: 700, fontFamily: FONT }} />
-                <ChevronRight size={16} color={C.muted} />
+
+          {/* Navigation */}
+          <Box component="nav" aria-label="Main" sx={{ flex: 1, overflowY: "auto", py: 1.4 }}>
+            <List disablePadding>
+              {navItems.map((item) => {
+                const active = activeNav === item.label;
+                return (
+                  <ListItemButton
+                    key={item.label}
+                    onClick={() => handleNavClick(item)}
+                    selected={active}
+                    sx={{
+                      mx: 1.4, mb: 0.5, px: 1.4, py: 1.1, borderRadius: "14px", gap: 1.5,
+                      border: "1px solid transparent",
+                      transition: "all 0.2s",
+                      "&:hover": { bgcolor: C.limeSoft },
+                      "&.Mui-selected": { bgcolor: C.limeSoft, borderColor: `${C.lime}66` },
+                      "&.Mui-selected:hover": { bgcolor: C.limeSoft },
+                      "&:focus-visible": { outline: `2px solid ${C.limeDeep}`, outlineOffset: 1 },
+                    }}
+                  >
+                    <Box sx={{ width: 40, height: 40, borderRadius: "12px", display: "grid", placeItems: "center", flexShrink: 0, bgcolor: active ? C.forest : C.creamDeep, color: active ? C.lime : C.forest, transition: "all 0.2s" }}>{item.icon}</Box>
+                    <ListItemText
+                      primary={
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                          <span>{item.label}</span>
+                          {item.badge && <Box component="span" sx={{ bgcolor: C.lime, color: C.forest, fontSize: 10.5, fontWeight: 800, px: 0.9, py: 0.2, borderRadius: 999, fontFamily: FONT, lineHeight: 1.4 }}>{item.badge}</Box>}
+                        </Box>
+                      }
+                      secondary={item.hint}
+                      primaryTypographyProps={{ component: "div", fontWeight: 700, fontFamily: HEAD, fontSize: 15, color: C.forest }}
+                      secondaryTypographyProps={{ fontFamily: FONT, fontSize: 12, color: C.muted }}
+                      sx={{ m: 0 }}
+                    />
+                    <ChevronRight size={16} color={active ? C.forest : C.muted} />
+                  </ListItemButton>
+                );
+              })}
+            </List>
+
+            <Divider sx={{ my: 1.6, mx: 2 }} />
+
+            {/* Quick contact */}
+            <Stack spacing={0.4} sx={{ px: 1.4 }}>
+              <ListItemButton component="a" href={`tel:${CONTACT.PHONE_TEL}`} rel="noopener" sx={{ borderRadius: "12px", gap: 1.4, py: 0.9, "&:hover": { bgcolor: C.limeSoft } }}>
+                <Phone size={17} color={C.forest} />
+                <ListItemText primary={CONTACT.PHONE_DISPLAY} primaryTypographyProps={{ fontFamily: FONT, fontWeight: 600, fontSize: 14, color: C.text }} sx={{ m: 0 }} />
               </ListItemButton>
-            ))}
-            <Divider sx={{ my: 1 }} />
-            <ListItemButton component="a" href={`tel:${CONTACT.PHONE_TEL}`} rel="noopener" sx={{ borderRadius: "12px", mx: 1 }}><Phone size={16} style={{ marginRight: 12 }} /><ListItemText primary={`Call ${CONTACT.PHONE_DISPLAY}`} /></ListItemButton>
-            <ListItemButton component="a" href={`mailto:${CONTACT.EMAIL}`} rel="noopener" sx={{ borderRadius: "12px", mx: 1 }}><Mail size={16} style={{ marginRight: 12 }} /><ListItemText primary={CONTACT.EMAIL} /></ListItemButton>
-          </List>
-          <Divider />
-          <Stack spacing={1.2} sx={{ p: 2 }}>
+              <ListItemButton component="a" href={`mailto:${CONTACT.EMAIL}?subject=${encodeURIComponent("Quickks Support Enquiry")}`} sx={{ borderRadius: "12px", gap: 1.4, py: 0.9, "&:hover": { bgcolor: C.limeSoft } }}>
+                <Mail size={17} color={C.forest} />
+                <ListItemText primary={CONTACT.EMAIL} primaryTypographyProps={{ fontFamily: FONT, fontWeight: 600, fontSize: 14, color: C.text }} sx={{ m: 0 }} />
+              </ListItemButton>
+            </Stack>
+          </Box>
+
+          {/* Account actions */}
+          <Box sx={{ p: 2, borderTop: `1px solid ${C.line}`, bgcolor: C.cream }}>
             {isAuthenticated ? (
               <PrimaryButton fullWidth onClick={() => { setMobileMenuOpen(false); cta.action(); }}>{cta.label}</PrimaryButton>
             ) : (
-              <>
+              <Stack spacing={1.2}>
                 <PrimaryButton fullWidth onClick={() => { setMobileMenuOpen(false); navigate("/register"); }}>Get started free</PrimaryButton>
                 <OutlineButton fullWidth onClick={() => { setMobileMenuOpen(false); navigate("/login"); }}>Sign in</OutlineButton>
-              </>
+              </Stack>
             )}
-          </Stack>
+          </Box>
         </Drawer>
 
         <Box component="main">
@@ -810,25 +911,25 @@ export default function HomePage() {
             onBlur={() => setHeroPaused(false)}
             sx={{
               position: "relative", overflow: "hidden", color: "#fff",
-              pt: { xs: 6, md: 10 }, pb: { xs: 14, md: 18 },
+              pt: { xs: 6, md: 9 }, pb: { xs: 12, md: 14 },
               background: `radial-gradient(900px at 85% -10%, ${C.lime}2e 0%, transparent 55%), radial-gradient(700px at 0% 100%, ${C.forest3} 0%, transparent 60%), linear-gradient(135deg, ${C.forest} 0%, ${C.forest2} 100%)`,
               "&::before": { content: '""', position: "absolute", inset: 0, backgroundImage: "radial-gradient(rgba(255,255,255,0.09) 1.2px, transparent 1.2px)", backgroundSize: "26px 26px", maskImage: "linear-gradient(180deg, #000 0%, transparent 85%)", WebkitMaskImage: "linear-gradient(180deg, #000 0%, transparent 85%)" },
             }}
           >
             <Container maxWidth="lg" sx={{ position: "relative" }}>
-              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "1.1fr 0.9fr" }, gap: { xs: 6, lg: 8 }, alignItems: "center" }}>
+              <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 0, alignItems: "center" }}>
                 <Box aria-live="polite">
                   <Box sx={{ display: "inline-flex", alignItems: "center", gap: 1.2, bgcolor: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.16)", borderRadius: 999, px: 1.8, py: 0.7, mb: 3 }}>
                     <LiveDot reduced={prefersReducedMotion} />
                     <Typography sx={{ fontSize: 12.5, fontWeight: 700, fontFamily: FONT, color: "#fff" }}>{liveStats.totalProviders}+ pros online • {slide.tag}</Typography>
                   </Box>
 
-                  <Box sx={{ minHeight: { lg: 190 } }}>
+                  <Box sx={{ minHeight: { lg: 120 }, maxWidth: 900 }}>
                     <Headline title={slide.title} hl={slide.hl} reduced={prefersReducedMotion} k={`h-${heroIndex}`} />
                   </Box>
-                  <Typography key={`p-${heroIndex}`} sx={{ color: "rgba(255,255,255,0.78)", fontSize: { xs: 16, md: 18 }, lineHeight: 1.7, fontFamily: FONT, maxWidth: 560, mt: 3.5, mb: 2.5, animation: prefersReducedMotion ? "none" : `${fadeUp} 0.7s ease-out` }}>{slide.text}</Typography>
+                  <Typography key={`p-${heroIndex}`} sx={{ color: "rgba(255,255,255,0.78)", fontSize: { xs: 16, md: 18 }, lineHeight: 1.7, fontFamily: FONT, maxWidth: 760, mt: 3.5, mb: 2.5, animation: prefersReducedMotion ? "none" : `${fadeUp} 0.7s ease-out` }}>{slide.text}</Typography>
 
-                  <Typography sx={{ display: "inline-flex", alignItems: "center", gap: 1, fontFamily: HEAD, fontSize: 14, fontWeight: 600, color: C.lime, mb: 3.5 }}><Navigation size={15} /> Gharacha manus, 60 min madhe</Typography>
+                  <Typography sx={{ display: "inline-flex", alignItems: "center", gap: 1, fontFamily: FONT, fontSize: { xs: 12.5, md: 14 }, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "#8DE3ED", mb: 3.5 }}><Navigation size={16} /> Trusted Home Services, Delivered Within 30 Minutes</Typography>
 
                   <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                     <AccentButton size="large" onClick={cta.action} sx={{ px: 4, py: 1.4, fontSize: 16 }}>{cta.label} <ChevronRight size={18} style={{ marginLeft: 4 }} /></AccentButton>
@@ -847,74 +948,6 @@ export default function HomePage() {
                   </Box>
                 </Box>
 
-                {/* Booking card */}
-                <Box sx={{ position: "relative" }}>
-                  <Box component="form" onSubmit={handleFindPros} role="search" sx={{ bgcolor: "#fff", color: C.text, borderRadius: "24px", p: { xs: 2.5, md: 3.2 }, boxShadow: "0 30px 60px -24px rgba(0,0,0,0.5)", border: `1px solid ${C.line}` }}>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1.4, mb: 2.4 }}>
-                      <LimeBadge size={42}><Search size={20} /></LimeBadge>
-                      <Box>
-                        <Typography component="h2" sx={{ fontFamily: HEAD, fontWeight: 700, fontSize: 18, color: C.forest, lineHeight: 1.2 }}>Book a verified pro</Typography>
-                        <Typography sx={{ fontSize: 13, color: C.muted, fontFamily: FONT }}>Takes under a minute</Typography>
-                      </Box>
-                    </Box>
-                    <Stack spacing={1.8}>
-                      <TextField
-                        select
-                        SelectProps={{ native: true }}
-                        value={category}
-                        onChange={(e) => setCategory(sanitize(e.target.value))}
-                        label="Service"
-                        size="small"
-                        fullWidth
-                        inputProps={{ "aria-label": "Choose a service" }}
-                        InputLabelProps={{ shrink: true }}
-                        sx={fieldSx}
-                      >
-                        {categories.map((c) => <option key={c} value={c}>{c === "All" ? "All services" : c}</option>)}
-                      </TextField>
-                      <TextField
-                        size="small"
-                        fullWidth
-                        label="Your city"
-                        placeholder="e.g. Pune"
-                        value={widgetCity}
-                        onChange={(e) => setWidgetCity(sanitizeTyping(e.target.value))}
-                        InputLabelProps={{ shrink: true }}
-                        inputProps={{ maxLength: 100, "aria-label": "Your city" }}
-                        InputProps={{ endAdornment: (
-                          <IconButton size="small" onClick={detectLocation} disabled={loadingLocation} aria-label="Detect my location" edge="end">
-                            {loadingLocation ? <CircularProgress size={16} sx={{ color: C.forest }} /> : <LocateFixed size={18} color={C.forest} />}
-                          </IconButton>
-                        ) }}
-                        sx={fieldSx}
-                      />
-                      <PrimaryButton type="submit" fullWidth startIcon={<Search size={18} />} sx={{ py: 1.3 }}>Find pros</PrimaryButton>
-                    </Stack>
-
-                    <Stack direction="row" spacing={0.8} mt={2.2} flexWrap="wrap" useFlexGap alignItems="center">
-                      <Typography sx={{ fontSize: 12.5, color: C.muted, fontWeight: 600, fontFamily: FONT, mr: 0.4 }}>Popular:</Typography>
-                      {services.slice(0, 4).map((s, i) => (
-                        <Box key={`chip-${s.id || i}`} component="button" type="button" onClick={() => { setCategory(s.title); setQuery(""); scrollToSection(servicesRef); }} aria-label={`Browse ${s.title}`} sx={{ cursor: "pointer", fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: C.forest, bgcolor: C.limeSoft, border: "1px solid transparent", borderRadius: 999, px: 1.3, py: 0.5, transition: "all 0.2s", "&:hover": { borderColor: C.forest, bgcolor: C.lime }, "&:focus-visible": { outline: `2px solid ${C.limeDeep}` } }}>{s.title}</Box>
-                      ))}
-                    </Stack>
-
-                    {/* Live tracking strip with dotted route */}
-                    <Box sx={{ mt: 2.6, pt: 2.2, borderTop: `1px dashed ${C.line}`, display: "flex", alignItems: "center", gap: 1.4 }}>
-                      <LimeBadge size={38}><Navigation size={17} /></LimeBadge>
-                      <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography sx={{ fontFamily: HEAD, fontWeight: 700, fontSize: 14, color: C.forest }}>Pro arriving in 32 min</Typography>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 0.8, mt: 0.2 }}>
-                          <Box component="span" sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: "#22A559", animation: prefersReducedMotion ? "none" : `${pulse} 2s infinite` }} />
-                          <Typography sx={{ fontSize: 12, color: C.muted, fontWeight: 600, fontFamily: FONT }}>Live Tracking</Typography>
-                        </Box>
-                      </Box>
-                      <Box component="svg" viewBox="0 0 120 12" aria-hidden="true" sx={{ width: 90, height: 10, flexShrink: 0, "& path": { animation: prefersReducedMotion ? "none" : `${dash} 1.6s linear infinite` } }}>
-                        <path d="M2 6 L 118 6" stroke={C.forest} strokeWidth="3" strokeLinecap="round" strokeDasharray="1 9" fill="none" />
-                      </Box>
-                      <Box sx={{ width: 22, height: 22, borderRadius: "50%", bgcolor: C.lime, border: `2px solid ${C.forest}`, display: "grid", placeItems: "center", flexShrink: 0 }}><MapPin size={11} color={C.forest} /></Box>
-                    </Box>
-                  </Box>
-                </Box>
               </Box>
             </Container>
           </Box>
@@ -926,7 +959,7 @@ export default function HomePage() {
                 <LimeBadge size={52}>{isAuthenticated ? <Typography sx={{ fontFamily: HEAD, fontWeight: 800, fontSize: 20 }}>{greetingName[0]?.toUpperCase()}</Typography> : <Shield size={24} />}</LimeBadge>
                 <Box>
                   <Typography component="h2" sx={{ fontSize: 19, fontWeight: 700, fontFamily: HEAD, color: C.forest }}>{isAuthenticated ? `Welcome back, ${greetingName}` : "Secure & trusted"}</Typography>
-                  <Typography sx={{ color: C.muted, fontSize: 14, fontFamily: FONT, lineHeight: 1.55 }}>{isAuthenticated ? `Pick up where you left off or book something new. Support: ${CONTACT.EMAIL}` : `Track pro, save addresses, rebook 1-tap. SSL secured. Help: ${CONTACT.EMAIL}`}</Typography>
+                  <Typography sx={{ color: C.muted, fontSize: 14, fontFamily: FONT, lineHeight: 1.55 }}>{isAuthenticated ? `Pick up where you left off or book something new. Our support team is here to help.` : `Track pros, save addresses and rebook in one tap. SSL secured. Dedicated email support.`}</Typography>
                 </Box>
               </Box>
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1.2}>
@@ -947,8 +980,8 @@ export default function HomePage() {
             <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" }, gap: 2 }}>
               {[
                 { icon: <Shield size={22} />, title: "Verified & Secure", sub: "Aadhaar checked professionals" },
-                { icon: <Clock size={22} />, title: "60-minute arrival", sub: "Nearby expert, 24/7" },
-                { icon: <BadgeCheck size={22} />, title: "4.8/5 (10k+ reviews)", sub: "Warranty on every job" },
+                { icon: <Clock size={22} />, title: "30-minute arrival", sub: "Nearby expert, 24/7" },
+                { icon: <BadgeCheck size={22} />, title: "4.8/5 ( 1k reviews)", sub: "Warranty on every job" },
               ].map((b) => (
                 <Box component="li" key={b.title} sx={{ display: "flex", alignItems: "center", gap: 1.6, bgcolor: "#fff", border: `1px solid ${C.line}`, borderRadius: "18px", p: 2 }}>
                   <LimeBadge size={46}>{b.icon}</LimeBadge>
@@ -1011,22 +1044,22 @@ export default function HomePage() {
               )}
 
               <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2.5 }} aria-live="polite">
-                <Typography sx={{ color: C.muted, fontSize: 14, fontFamily: FONT }}>{isLoadingServices ? "Loading services…" : `${visibleServices.length} service${visibleServices.length === 1 ? "" : "s"} found`}</Typography>
+                <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.8, px: 1.5, py: 0.8, borderRadius: 999, bgcolor: C.limeSoft, color: C.forest, fontSize: 13, fontWeight: 800, fontFamily: FONT }}>{isLoadingServices ? "Loading services…" : `${visibleServices.length} service${visibleServices.length === 1 ? "" : "s"} found`}</Box>
                 {filtersActive && <TextLink type="button" onClick={clearFilters}>Clear filters</TextLink>}
               </Box>
 
               {isLoadingServices ? (
-                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(4, 1fr)" }, gap: 2.5 }}>
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" }, gap: { xs: 2, sm: 2.5, lg: 3 } }}>
                   {[1, 2, 3, 4].map((i) => <Skeleton key={i} variant="rounded" height={360} sx={{ borderRadius: "20px" }} />)}
                 </Box>
               ) : visibleServices.length === 0 ? (
                 <Box sx={{ py: 8, px: 2, textAlign: "center", bgcolor: "#fff", border: `1.5px dashed ${C.line}`, borderRadius: "22px" }}>
                   <Typography sx={{ fontSize: 20, fontWeight: 700, mb: 1, fontFamily: HEAD, color: C.forest }}>No services match “{sanitize(query)}”</Typography>
-                  <Typography sx={{ color: C.muted, mb: 2.5, fontFamily: FONT }}>Check spelling or try broader term. Contact {CONTACT.EMAIL} for help.</Typography>
+                  <Typography sx={{ color: C.muted, mb: 2.5, fontFamily: FONT }}>Check spelling or try a broader term, then search again.</Typography>
                   <OutlineButton onClick={clearFilters}>Show all services</OutlineButton>
                 </Box>
               ) : (
-                <Box role="list" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(4, 1fr)" }, gap: 2.5 }}>
+                <Box role="list" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" }, gap: { xs: 2, sm: 2.5, lg: 3 } }}>
                   {visibleServices.map((s, idx) => (
                     <Box key={s.id || idx} role="listitem">
                       <ServiceCard s={s} fallbackRating={liveStats.averageRating} onBook={bookService} onDetails={setSelectedService} />
@@ -1066,7 +1099,7 @@ export default function HomePage() {
             <Container maxWidth="lg">
               <Box sx={{ bgcolor: C.forest, borderRadius: "32px", px: { xs: 2.5, md: 6 }, py: { xs: 6, md: 8 }, position: "relative", overflow: "hidden", "&::before": { content: '""', position: "absolute", top: -120, right: -80, width: 360, height: 360, borderRadius: "50%", background: `radial-gradient(circle, ${C.lime}2e, transparent 70%)`, pointerEvents: "none" } }}>
                 <Box sx={{ position: "relative" }}>
-                  {sectionHeading("Why Quickks", "Why 10k+ customers trust Quickks", `Secure, verified, warranty backed • Support: ${CONTACT.EMAIL}`, true)}
+                  {sectionHeading("Why Quickks", "Why customers trust Quickks", `Secure, verified and warranty backed home services.`, true)}
                   <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(4, 1fr)" }, gap: 2.2 }}>
                     {features.map((f) => (
                       <Box key={f.title} sx={{ p: 3, bgcolor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "20px", transition: "all 0.25s", "&:hover": { borderColor: C.lime, bgcolor: "rgba(255,255,255,0.1)", transform: "translateY(-4px)", boxShadow: `0 0 28px ${C.lime}33` } }}>
@@ -1088,13 +1121,13 @@ export default function HomePage() {
                 <Box sx={{ position: "relative" }}>
                   <Typography component="h2" sx={{ fontSize: { xs: 28, md: 44 }, fontWeight: 800, mb: 1.6, fontFamily: HEAD, letterSpacing: "-0.03em" }}>Ready to get it fixed? ⚡</Typography>
                   <Typography sx={{ color: `${C.forest}cc`, mb: 4, fontFamily: FONT, fontSize: { xs: 15, md: 17 }, maxWidth: 560, mx: "auto", lineHeight: 1.7 }}>
-                    Questions? Call <Box component="a" href={`tel:${CONTACT.PHONE_TEL}`} sx={{ color: C.forest, fontWeight: 800, textDecoration: "underline", textUnderlineOffset: 4 }}>{CONTACT.PHONE_DISPLAY}</Box> or email <Box component="a" href={`mailto:${CONTACT.EMAIL}`} sx={{ color: C.forest, fontWeight: 800, textDecoration: "underline", textUnderlineOffset: 4 }}>{CONTACT.EMAIL}</Box>
+                    Questions? Call <Box component="a" href={`tel:${CONTACT.PHONE_TEL}`} sx={{ color: C.forest, fontWeight: 800, textDecoration: "underline", textUnderlineOffset: 4 }}>{CONTACT.PHONE_DISPLAY}</Box> or email <Box component="a" href={`mailto:${CONTACT.EMAIL}?subject=${encodeURIComponent("Quickks Enquiry")}`} sx={{ color: C.forest, fontWeight: 800, textDecoration: "underline", textUnderlineOffset: 4 }}>{CONTACT.EMAIL}</Box>
                   </Typography>
                   <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} justifyContent="center">
                     <PrimaryButton size="large" onClick={cta.action} sx={{ px: 5, py: 1.4, fontSize: 16 }}>{cta.label}</PrimaryButton>
                     {!isAuthenticated && <OutlineButton size="large" onClick={() => navigate("/login")} sx={{ px: 5, py: 1.3, fontSize: 16 }}>Sign in</OutlineButton>}
                   </Stack>
-                  <Typography sx={{ color: `${C.forest}b3`, fontSize: 12.5, mt: 3.5, display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 1, fontFamily: FONT, fontWeight: 600 }}><Shield size={14} /> SSL secured • Verified pros • Warranty backed • {CONTACT.EMAIL}</Typography>
+                  <Typography sx={{ color: `${C.forest}b3`, fontSize: 12.5, mt: 3.5, display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 1, fontFamily: FONT, fontWeight: 600 }}><Shield size={14} /> SSL secured • Verified pros • Warranty backed • <Box component="a" href={`mailto:${CONTACT.EMAIL}`} sx={{ color: "inherit", textDecoration: "underline" }}>{CONTACT.EMAIL}</Box></Typography>
                 </Box>
               </Box>
             </Container>
@@ -1121,7 +1154,7 @@ export default function HomePage() {
                 </Box>
                 <Typography sx={{ color: C.muted, fontSize: 14.5, lineHeight: 1.7, mb: 2, fontFamily: FONT }}>{selectedService.description}</Typography>
                 <Stack spacing={1}>
-                  {["Aadhaar verified professionals", "Arrives within 60 minutes", "Up to 90-day warranty"].map((t) => (
+                  {["Aadhaar verified professionals", "Arrives within 30 minutes", "Up to 90-day warranty"].map((t) => (
                     <Box key={t} sx={{ display: "flex", alignItems: "center", gap: 1.2, fontSize: 14, fontWeight: 600, fontFamily: FONT }}><LimeBadge size={24}><ShieldCheck size={14} /></LimeBadge> {t}</Box>
                   ))}
                   {selectedService.price && <Box sx={{ fontSize: 16, fontWeight: 700, mt: 0.5, fontFamily: HEAD }}>Starting ₹{selectedService.price}</Box>}
@@ -1140,7 +1173,7 @@ export default function HomePage() {
           <Box sx={{ height: 6, background: `linear-gradient(90deg, ${C.forest}, ${C.lime})` }} />
           <DialogTitle sx={{ fontWeight: 800, fontFamily: HEAD, color: C.forest, fontSize: 22 }}>Get ₹100 off – today only! 🎉</DialogTitle>
           <DialogContent>
-            <Typography sx={{ color: C.muted, fontSize: 14, mb: 2, fontFamily: FONT, lineHeight: 1.6 }}>Enter email, get offer instantly. Secure, no spam. Support: {CONTACT.EMAIL}</Typography>
+            <Typography sx={{ color: C.muted, fontSize: 14, mb: 2, fontFamily: FONT, lineHeight: 1.6 }}>Enter email to receive your offer. Secure and no spam. Need help? <Box component="a" href={`mailto:${CONTACT.EMAIL}`} sx={{ color: C.forest, fontWeight: 700 }}>{CONTACT.EMAIL}</Box></Typography>
             <TextField fullWidth autoFocus type="email" label="Email address" value={exitEmail} onChange={(e) => setExitEmail(sanitize(e.target.value))} inputProps={{ maxLength: 100 }} onKeyDown={(e) => { if (e.key === "Enter") handleNewsletter(); }} sx={{ mt: 0.5, ...fieldSx }} />
           </DialogContent>
           <DialogActions sx={{ p: 2.5, pt: 1 }}>
