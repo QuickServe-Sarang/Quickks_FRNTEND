@@ -195,7 +195,7 @@ const Footer = () => {
     { icon: <ShieldCheck size={14} />, label: "Verified Pros", variant: "success", title: "Verified professionals" },
     { icon: <BadgeCheck size={14} />, label: "Warranty Backed", variant: "warning", title: "Service warranty included" },
     { icon: <Clock size={14} />, label: "24/7 Support", variant: "warning", title: "Round the clock help via " + CONTACT.EMAIL },
-    { icon: <Truck size={14} />, label: "60 Min Arrival", variant: "info", title: "Average arrival time" },
+    { icon: <Truck size={14} />, label: "30 Min Arrival", variant: "info", title: "Average arrival time" },
     { icon: <Star size={14} />, label: "4.8/5 Rated", variant: "neutral", title: "Based on 10k+ reviews" },
     { icon: <Lock size={14} />, label: "Secure & Encrypted", variant: "neutral", title: "256-bit SSL secured" },
   ], []);

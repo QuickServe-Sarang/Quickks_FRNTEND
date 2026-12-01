@@ -1,3 +1,4 @@
+
 import React, { Suspense, lazy, useEffect, useMemo } from 'react';
 import { Routes, Route, Navigate, Link, Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
@@ -8,6 +9,7 @@ import AnalyticsTracker from './components/AnalyticsTracker';
 import ErrorBoundary from './components/ErrorBoundary';
 import LoadingSpinner from './components/LoadingSpinner';
 import HomePage from './pages/HomePage';
+import CareersPage from './pages/CareersPage';
 
 const RELEASE = import.meta.env.VITE_VERSION || '1.0.0';
 const ADMIN_ROLES = ['ADMIN', 'SUPER_ADMIN'];
@@ -103,6 +105,7 @@ const AppRoutes = () => {
       <AnalyticsTracker />
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/careers" element={<CareersPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
