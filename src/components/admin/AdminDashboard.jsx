@@ -1,4 +1,4 @@
-// src/components/admin/AdminDashboard.jsx - PRODUCTION v65 - FIXED .map + UserPage + Object responses
+
 import React, { useState, useEffect, useCallback, useMemo, useRef, useId } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
@@ -10,17 +10,17 @@ import useAdminDashboardSocket from "../../hooks/useAdminDashboardSocket";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import {
-  Box, Container, Stack, Paper, Typography, Button, IconButton, TextField, InputAdornment,
-  Switch, FormControlLabel, Checkbox, Avatar, Badge, Chip, Skeleton, Alert, LinearProgress,
+  Box, Stack, Paper, Typography, Button, IconButton, TextField, InputAdornment, Switch,
+  FormControlLabel, Checkbox, Avatar, Badge, Chip, Skeleton, Alert, LinearProgress,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Drawer, Dialog,
   DialogTitle, DialogContent, DialogActions, Menu, MenuItem, Tooltip, ToggleButton,
-  ToggleButtonGroup, Divider, useMediaQuery, useTheme,
+  ToggleButtonGroup, Divider, List, ListItemButton, ListItemIcon, ListItemText,
+  useMediaQuery, useTheme,
 } from "@mui/material";
-import Grid from "@mui/material/Grid2";
 import { styled, alpha } from "@mui/material/styles";
 import {
   FaUsers, FaClipboardList, FaRupeeSign, FaCog, FaBolt, FaSync, FaShieldAlt, FaBell, FaSearch,
-  FaArrowUp, FaArrowDown, FaFileExport, FaTimes, FaUserCheck, FaSignOutAlt, FaStar,
+  FaArrowUp, FaArrowDown, FaFileExport, FaTimes, FaUserCheck, FaSignOutAlt, FaStar, FaBars, FaHome,
 } from "react-icons/fa";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
@@ -33,17 +33,21 @@ const ALL_PANELS = ["stats", "providers", "revenue", "bookings", "topProviders",
 const REVENUE_RANGES = [7, 30, 90];
 const INTERVAL_OPTIONS = [15, 30, 60, 120];
 const PREF_KEY = "quickks_admin_prefs";
+const SIDEBAR_W = 264;
+
+// Theme tokens - change these to restyle the whole dashboard
 const COLORS = {
-  primary: "#6366f1", success: "#10b981", warning: "#f59e0b", danger: "#ef4444", info: "#3b82f6",
-  muted: "#64748b", secondary: "#475569", bg: "#f8fafc", border: "#e2e8f0", borderLight: "#f1f5f9",
+  primary: "#5b4bdb", primaryDark: "#4a3cc4", accent: "#ff7a45", sidebar: "#16132b", ink: "#16132b",
+  text: "#3b3a52", muted: "#6b6a80", secondary: "#55546b", bg: "#f5f4fa", border: "#e6e5ef", borderLight: "#efeef6",
+  success: "#12a37f", warning: "#f59e0b", danger: "#e5484d", info: "#2f80ed", purple: "#8b5cf6", pink: "#d6409f",
 };
-const CHART_COLORS = ["#6366f1", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899"];
+const CHART_COLORS = [COLORS.primary, COLORS.accent, COLORS.success, COLORS.info, COLORS.warning, COLORS.purple, COLORS.pink, COLORS.danger];
 const STATUS_COLORS = {
   PENDING: COLORS.warning, CONFIRMED: COLORS.info, ASSIGNED: COLORS.info, IN_PROGRESS: COLORS.primary,
   COMPLETED: COLORS.success, CANCELLED: COLORS.danger, REJECTED: COLORS.danger, REFUNDED: COLORS.muted,
 };
 
-/* ============================== Helpers - v65 PRODUCTION ============================== */
+/* ============================== Helpers ============================== */
 const isCanceled = (e) => e?.name === "CanceledError" || e?.name === "AbortError" || e?.code === "ERR_CANCELED";
 const normalizeRole = (r) => String(r || "").toUpperCase().replace(/^ROLE_/, "");
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -56,13 +60,12 @@ const safeDistance = (value) => {
   return Number.isNaN(d.getTime()) ? "" : formatDistanceToNow(d, { addSuffix: true });
 };
 
-// v65: Handles EVERY backend shape: axios, {data}, {data:{content}}, {distribution}, {trend}, {series}, {VERIFIED:5}, paginated, etc. NEVER throws, NEVER returns non-array
-const ARRAY_KEYS = ["data","content","items","results","records","list","rows","bookings","providers","activities","distribution","trend","series","chartData","chart","points","values","dataPoints","topProviders","recentBookings","recentActivities","serviceDemand","revenueTrend","providerDistribution"];
+// Handles every backend shape (axios, {data}, paginated, {distribution}, {VERIFIED:5}, ...). Never throws, always returns an array.
+const ARRAY_KEYS = ["data", "content", "items", "results", "records", "list", "rows", "bookings", "providers", "activities", "distribution", "trend", "series", "chartData", "chart", "points", "values", "dataPoints", "topProviders", "recentBookings", "recentActivities", "serviceDemand", "revenueTrend", "providerDistribution"];
 const toArray = (payload, depth = 0) => {
   if (payload == null) return [];
   if (Array.isArray(payload)) return payload;
   if (typeof payload !== "object" || depth > 6) return [];
-  // 1) Try all known array keys at this level
   for (const k of ARRAY_KEYS) {
     const v = payload[k];
     if (Array.isArray(v)) return v;
@@ -71,25 +74,20 @@ const toArray = (payload, depth = 0) => {
       if (r.length > 0) return r;
     }
   }
-  // 2) If object looks like a MAP {VERIFIED:5, PENDING:2} or {2026-11-20: 1000} -> caller handles via objectToEntries, here return [] to avoid mis-map
-  // 3) Numeric keys {0:{},1:{}}
   const keys = Object.keys(payload);
   if (keys.length > 0 && keys.every((k) => !isNaN(Number(k)))) return Object.values(payload);
   return [];
 };
-const safeArray = toArray;
-// Convert {LABEL: count} objects to [{label,value}] - THIS WAS THE MAIN BUG: backend sends object, frontend expected array
+// {LABEL: count} objects -> [{label, value}]
 const objectToEntries = (obj) => {
   if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
   const keys = Object.keys(obj);
-  // Stats object -> not a distribution
-  if (keys.some((k) => ["totalUsers","totalProviders","totalBookings","totalRevenue","success","message"].includes(k))) return null;
-  // All values must be numbers / numeric strings
+  if (keys.some((k) => ["totalUsers", "totalProviders", "totalBookings", "totalRevenue", "success", "message"].includes(k))) return null;
   if (keys.length === 0) return [];
   if (!keys.every((k) => { const v = obj[k]; return typeof v === "number" || (typeof v === "string" && !isNaN(Number(v))); })) return null;
   return keys.map((k) => ({ label: k, name: k, value: num(obj[k]), count: num(obj[k]) }));
 };
-const STAT_KEYS = ["totalUsers","activeUsers","newUsersToday","userGrowthRate","totalProviders","pendingProviders","verifiedProviders","totalBookings","activeBookings","bookingGrowthRate","totalRevenue","revenueGrowthRate"];
+const STAT_KEYS = ["totalUsers", "activeUsers", "newUsersToday", "userGrowthRate", "totalProviders", "pendingProviders", "verifiedProviders", "totalBookings", "activeBookings", "bookingGrowthRate", "totalRevenue", "revenueGrowthRate"];
 const normalizeStats = (raw) => {
   let d = raw;
   for (let i = 0; i < 6 && d && typeof d === "object" && !Array.isArray(d) && d.totalUsers == null; i += 1) {
@@ -100,8 +98,6 @@ const normalizeStats = (raw) => {
   }
   d = d?.dashboardStats || d?.stats || d || {};
   if (Array.isArray(d)) d = d[0] || {};
-  // Also support backend sending {users:{total:2}, providers:{total:0}} style
-  const get = (k, alt) => num(d[k] ?? d[alt] ?? d?.users?.total ?? d?.providers?.total);
   return Object.fromEntries(STAT_KEYS.map((k) => [k, num(d[k])]));
 };
 const labelFromDate = (value) => {
@@ -109,17 +105,14 @@ const labelFromDate = (value) => {
   return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
 };
 const mapSeries = (raw) => {
-  // Object map {date: revenue} -> series
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
     const inner = raw.data ?? raw.trend ?? raw.series ?? raw.revenueTrend ?? raw;
     if (inner && typeof inner === "object" && !Array.isArray(inner)) {
       const entries = objectToEntries(inner);
-      if (entries) return entries.map((it, i) => ({ name: labelFromDate(it.label) || it.label || `#${i+1}`, value: num(it.value) }));
+      if (entries) return entries.map((it, i) => ({ name: labelFromDate(it.label) || it.label || `#${i + 1}`, value: num(it.value) }));
     }
   }
-  const arr = safeArray(raw);
-  if (!arr.length) return [];
-  return arr.map((it, i) => ({
+  return toArray(raw).map((it, i) => ({
     name: it?.label || it?.name || it?.day || it?.period || (it?.date && labelFromDate(it.date)) || `#${i + 1}`,
     value: num(it?.value ?? it?.amount ?? it?.revenue ?? it?.total ?? it?.count ?? it?.bookings),
   }));
@@ -129,37 +122,29 @@ const colorByName = (() => {
   return (name) => { const key = name || "Unknown"; if (!map.has(key)) map.set(key, CHART_COLORS[map.size % CHART_COLORS.length]); return map.get(key); };
 })();
 const mapDistribution = (raw) => {
-  // Object {VERIFIED:5, PENDING:2} -> pie
   const unwrap = (v) => (v && typeof v === "object" ? (v.data ?? v.distribution ?? v.providerDistribution ?? v) : v);
-  let candidate = unwrap(raw);
+  const candidate = unwrap(raw);
   if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
     const entries = objectToEntries(candidate);
     if (entries) return entries.map((i) => ({ name: i.name, value: num(i.value), color: colorByName(i.name) }));
   }
-  const arr = safeArray(raw);
-  if (!arr.length) return [];
-  return arr.map((i) => {
+  return toArray(raw).map((i) => {
     const name = i?.label || i?.name || i?.status || i?.verificationStatus || "Unknown";
     return { name, value: num(i?.count ?? i?.value ?? i?.total), color: i?.color || colorByName(name) };
   });
 };
-const mapBookings = (raw) => {
-  const arr = safeArray(raw);
-  if (!arr.length) return [];
-  return arr.map((b, i) => ({
+const mapBookings = (raw) =>
+  toArray(raw).map((b, i) => ({
     key: b?.id ?? b?.bookingId ?? `row-${i}`,
     id: b?.id ?? b?.bookingId ?? null,
     customer: b?.customerName || b?.customer?.name || b?.customer?.fullName || b?.user?.name || "Unknown",
-    service: b?.serviceType || b?.service?.name || b?.serviceName || b?.service || "—",
+    service: b?.serviceType || b?.service?.name || b?.serviceName || b?.service || "-",
     amount: num(b?.totalAmount ?? b?.amount ?? b?.price),
     status: String(b?.status || "PENDING").toUpperCase(),
     createdAt: b?.createdAt || b?.bookingDate || b?.timestamp || null,
   }));
-};
-const mapTopProviders = (raw) => {
-  const arr = safeArray(raw);
-  if (!arr.length) return [];
-  return arr.map((p, i) => ({
+const mapTopProviders = (raw) =>
+  toArray(raw).map((p, i) => ({
     key: p?.id ?? p?.providerId ?? `prov-${i}`,
     id: p?.id ?? p?.providerId ?? null,
     name: p?.name || p?.fullName || p?.providerName || p?.user?.name || "Provider",
@@ -167,41 +152,33 @@ const mapTopProviders = (raw) => {
     jobs: num(p?.completedBookings ?? p?.totalBookings ?? p?.bookings ?? p?.jobs ?? p?.completedJobs),
     revenue: num(p?.revenue ?? p?.earnings ?? p?.totalEarnings),
   }));
-};
-const mapActivities = (raw) => {
-  const arr = safeArray(raw);
-  if (!arr.length) return [];
-  return arr.map((a, i) => ({
+const mapActivities = (raw) =>
+  toArray(raw).map((a, i) => ({
     key: a?.id ?? `act-${i}`,
     text: a?.title || a?.message || a?.description || a?.action || "Activity",
     at: a?.timestamp || a?.createdAt || a?.time || null,
     type: String(a?.type || a?.severity || "info").toLowerCase(),
   }));
-};
 const normAlert = (a) => ({
   ...a,
-  _key: a?.id ?? `${a?.timestamp || ""}|${a?.title || a?.message || ""}|${Math.random()}`,
+  _key: a?.id ?? `${a?.timestamp || ""}|${a?.title || a?.message || ""}`,
   _color: { error: COLORS.danger, critical: COLORS.danger, warning: COLORS.warning, success: COLORS.success }[String(a?.severity || a?.type || "").toLowerCase()] || COLORS.info,
 });
+const notImplemented = () => Promise.reject(Object.assign(new Error("not implemented"), { code: "NOT_IMPLEMENTED" }));
 const callOptional = (names, ...args) => {
   const fn = names.map((n) => adminService?.[n]).find((f) => typeof f === "function");
-  if (!fn) return Promise.reject(Object.assign(new Error("not implemented"), { code: "NOT_IMPLEMENTED" }));
-  return fn.apply(adminService, args);
+  return fn ? fn.apply(adminService, args) : notImplemented();
 };
-// FIX: adminService methods have different signatures in different versions - try (signal) and (params, signal) safely
+// adminService methods take (signal) or (params, signal) depending on version
 const safeCall = (fn, params, signal) => {
-  if (typeof fn !== "function") return Promise.reject(Object.assign(new Error("not implemented"), { code: "NOT_IMPLEMENTED" }));
-  try {
-    // Most adminService fns in this project: (params, signal) or (signal)
-    if (params && Object.keys(params).length) return fn(params, signal);
-    return fn(signal);
-  } catch (e) { return Promise.reject(e); }
+  if (typeof fn !== "function") return notImplemented();
+  try { return params && Object.keys(params).length ? fn(params, signal) : fn(signal); } catch (e) { return Promise.reject(e); }
 };
 const PANELS = {
-  stats: { fetch: (s) => safeCall(adminService.getDashboardStats?.bind(adminService), {}, s), map: normalizeStats, isObject: true },
-  providers: { fetch: (s) => safeCall(adminService.getProviderDistribution?.bind(adminService), {}, s), map: mapDistribution },
-  revenue: { fetch: (s, p) => safeCall(adminService.getRevenueTrend?.bind(adminService), { days: p.days }, s), map: mapSeries },
-  bookings: { fetch: (s) => safeCall(adminService.getRecentBookings?.bind(adminService), { limit: 10 }, s), map: mapBookings },
+  stats: { fetch: (s) => safeCall(adminService?.getDashboardStats?.bind(adminService), {}, s), map: normalizeStats, isObject: true },
+  providers: { fetch: (s) => safeCall(adminService?.getProviderDistribution?.bind(adminService), {}, s), map: mapDistribution },
+  revenue: { fetch: (s, p) => safeCall(adminService?.getRevenueTrend?.bind(adminService), { days: p.days }, s), map: mapSeries },
+  bookings: { fetch: (s) => safeCall(adminService?.getRecentBookings?.bind(adminService), { limit: 10 }, s), map: mapBookings },
   topProviders: { fetch: (s) => callOptional(["getTopProviders"], { limit: 5 }, s), map: mapTopProviders },
   demand: { fetch: (s) => callOptional(["getServiceDemand"], { days: 30 }, s), map: mapSeries },
   activities: { fetch: (s) => callOptional(["getRecentActivities"], { limit: 10 }, s), map: mapActivities },
@@ -225,72 +202,107 @@ const downloadCsv = (filename, rows) => {
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || "{}") || {}; } catch { return {}; } };
 
 /* ============================== UI primitives ============================== */
-const GlassCard = styled(Paper)(({ theme }) => ({
-  background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 16, padding: 20,
-  boxShadow: "0 2px 12px rgba(0,0,0,0.04)",
-  [theme.breakpoints.down("sm")]: { padding: 14, borderRadius: 12 },
+const Card = styled(Paper)(({ theme }) => ({
+  background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 16, padding: 24, boxShadow: "none", minWidth: 0,
+  [theme.breakpoints.down("sm")]: { padding: 16, borderRadius: 12 },
 }));
-const GradientText = styled(Typography)({
-  background: "linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)", WebkitBackgroundClip: "text",
-  WebkitTextFillColor: "transparent", backgroundClip: "text",
-});
+
 const StatCard = React.memo(function StatCard({ title, value, format = "number", icon: Icon, trend, status, color = "primary", onClick, badge, subtitle }) {
   const main = COLORS[color] || COLORS.primary;
   const t = trend == null ? null : num(trend);
   const state = status?.state || "loading";
   const clickable = Boolean(onClick);
   return (
-    <GlassCard component={clickable ? "button" : "div"} type={clickable ? "button" : undefined} onClick={onClick} aria-label={clickable ? `${title}: open details` : undefined}
-      sx={{ width: "100%", height: "100%", textAlign: "left", font: "inherit", display: "block", cursor: clickable ? "pointer" : "default", transition: "transform .2s, box-shadow .2s", "&:hover": clickable ? { transform: "translateY(-2px)", boxShadow: "0 6px 20px rgba(0,0,0,0.08)" } : undefined, "&:focus-visible": { outline: `2px solid ${main}`, outlineOffset: 2 } }}>
-      <Stack direction="row" justifyContent="space-between" mb={1}>
-        <Box sx={{ p: 1.2, borderRadius: 2, bgcolor: alpha(main, 0.1), border: `1px solid ${alpha(main, 0.15)}` }}>{Icon && <Icon size={18} color={main} />}</Box>
-        {t != null && state === "ready" && (<Chip icon={t >= 0 ? <FaArrowUp size={8} /> : <FaArrowDown size={8} />} label={`${t >= 0 ? "+" : ""}${t.toFixed(1)}%`} size="small" sx={{ height: 22, fontSize: 10, bgcolor: alpha(t >= 0 ? COLORS.success : COLORS.danger, 0.1), color: t >= 0 ? COLORS.success : COLORS.danger }} />)}
+    <Card
+      component={clickable ? "button" : "div"} type={clickable ? "button" : undefined} onClick={onClick}
+      aria-label={clickable ? `${title}: open details` : undefined}
+      sx={{
+        width: "100%", height: "100%", textAlign: "left", font: "inherit", display: "block", padding: { xs: 2, sm: 2.5 },
+        cursor: clickable ? "pointer" : "default", transition: "border-color .2s, box-shadow .2s",
+        "&:hover": clickable ? { borderColor: alpha(main, 0.5), boxShadow: `0 8px 24px ${alpha(main, 0.12)}` } : undefined,
+        "&:focus-visible": { outline: `2px solid ${main}`, outlineOffset: 2 },
+      }}
+    >
+      <Stack direction="row" justifyContent="space-between" alignItems="center">
+        <Typography component="div" sx={{ color: COLORS.muted, fontSize: 13, fontWeight: 500 }}>{title}</Typography>
+        <Box sx={{ width: 36, height: 36, borderRadius: 2, display: "grid", placeItems: "center", bgcolor: alpha(main, 0.1), color: main }}>
+          {Icon && <Icon size={16} />}
+        </Box>
       </Stack>
-      <Typography sx={{ color: COLORS.muted, fontSize: 12, fontWeight: 500 }}>{title} {badge && <Chip label={badge} size="small" sx={{ height: 18, fontSize: 9, ml: 1 }} />}</Typography>
-      {state === "loading" ? <Skeleton width="60%" height={32} /> : state === "error" ? (<Typography variant="h5" sx={{ fontWeight: 700, color: COLORS.muted }} title="Could not load">—</Typography>) : (
-        <Typography variant="h5" sx={{ fontWeight: 700 }}>{format === "currency" ? fmtINR(value) : fmtNum(value)}{" "}{subtitle && <Typography component="span" variant="caption" color={COLORS.muted}>{subtitle}</Typography>}</Typography>)}
-    </GlassCard>
+      {state === "loading" ? <Skeleton width="60%" height={44} /> : state === "error" ? (
+        <Typography sx={{ mt: 1, fontSize: "1.8rem", fontWeight: 800, color: COLORS.muted }} title="Could not load">-</Typography>
+      ) : (
+        <Typography sx={{ mt: 1, fontSize: { xs: "1.55rem", sm: "1.8rem" }, fontWeight: 800, color: COLORS.ink, letterSpacing: -0.5, lineHeight: 1.3 }}>
+          {format === "currency" ? fmtINR(value) : fmtNum(value)}
+        </Typography>
+      )}
+      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 0.5, minHeight: 24 }}>
+        {t != null && state === "ready" && (
+          <Chip
+            icon={t >= 0 ? <FaArrowUp size={9} /> : <FaArrowDown size={9} />} label={`${Math.abs(t).toFixed(1)}%`} size="small"
+            sx={{ height: 22, fontSize: 11, fontWeight: 600, bgcolor: alpha(t >= 0 ? COLORS.success : COLORS.danger, 0.1), color: t >= 0 ? COLORS.success : COLORS.danger, "& .MuiChip-icon": { color: "inherit", ml: "6px" } }}
+          />
+        )}
+        {badge && state === "ready" && <Chip label={badge} size="small" sx={{ height: 22, fontSize: 11, fontWeight: 600, bgcolor: alpha(main, 0.1), color: main }} />}
+        {subtitle && state === "ready" && <Typography variant="caption" color={COLORS.muted}>{subtitle}</Typography>}
+      </Stack>
+    </Card>
   );
 });
+
 const Panel = React.memo(function Panel({ title, subtitle, actions, status, onRetry, minHeight = 220, children }) {
   const state = status?.state || "loading";
   return (
-    <GlassCard component="section" aria-label={title} sx={{ height: "100%" }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={2} gap={1}>
-        <Box><Typography variant="subtitle2" fontWeight={700}>{title}</Typography>{subtitle && <Typography variant="caption" color={COLORS.muted}>{subtitle}</Typography>}</Box>{actions}
+    <Card component="section" aria-label={title} sx={{ height: "100%" }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" useFlexGap flexWrap="wrap" gap={1.5} mb={2.5}>
+        <Box>
+          <Typography variant="subtitle1" fontWeight={700} color={COLORS.ink}>{title}</Typography>
+          {subtitle && <Typography variant="body2" color={COLORS.muted}>{subtitle}</Typography>}
+        </Box>
+        {actions}
       </Stack>
       {state === "loading" ? <Skeleton variant="rounded" height={minHeight} /> : state === "error" ? (
-        <Box sx={{ minHeight, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1, textAlign: "center" }}>
+        <Box sx={{ minHeight, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1.5, textAlign: "center" }}>
           <Typography variant="body2" color={COLORS.secondary}>{status?.error?.httpStatus === 403 ? "You do not have permission to view this." : "This section could not be loaded."}</Typography>
           <Button size="small" variant="outlined" onClick={onRetry} sx={{ textTransform: "none" }}>Try again</Button>
-        </Box>) : children}
+        </Box>
+      ) : children}
       {status?.stale && <Typography variant="caption" sx={{ color: COLORS.warning, display: "block", mt: 1 }}>Showing last loaded data. The latest refresh failed.</Typography>}
-    </GlassCard>
+    </Card>
   );
 });
-const EmptyState = ({ text, minHeight = 200 }) => (<Box sx={{ minHeight, display: "flex", alignItems: "center", justifyContent: "center" }}><Typography variant="caption" color={COLORS.muted}>{text}</Typography></Box>);
+
+const EmptyState = ({ text, minHeight = 200 }) => (
+  <Box sx={{ minHeight, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", px: 2 }}>
+    <Typography variant="body2" color={COLORS.muted}>{text}</Typography>
+  </Box>
+);
+
+const tooltipStyle = { contentStyle: { border: `1px solid ${COLORS.border}`, borderRadius: 10, boxShadow: "0 8px 24px rgba(22,19,43,.08)", fontSize: 13 } };
+
 const MetricChart = React.memo(function MetricChart({ data, type = "area", height = 260, color = COLORS.primary, currency = false }) {
   const gid = useId().replace(/:/g, "");
   const safeData = Array.isArray(data) ? data : [];
-  if (!safeData?.length) return <EmptyState text="No data for this period" minHeight={height} />;
+  if (!safeData.length) return <EmptyState text="No data for this period" minHeight={height} />;
   const fmt = (v) => (currency ? fmtINR(v) : fmtNum(v));
+  const axis = { tick: { fontSize: 12, fill: COLORS.muted }, tickLine: false, axisLine: false };
   return (
     <ResponsiveContainer width="100%" height={height}>
       {type === "area" ? (
         <AreaChart data={safeData} margin={{ left: 0, right: 8, top: 8 }}>
           <defs><linearGradient id={`g-${gid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor={color} stopOpacity={0.25} /><stop offset="95%" stopColor={color} stopOpacity={0} /></linearGradient></defs>
           <CartesianGrid strokeDasharray="3 3" stroke={COLORS.borderLight} vertical={false} />
-          <XAxis dataKey="name" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
-          <YAxis tick={{ fontSize: 11 }} tickFormatter={fmtCompact} width={44} />
-          <RechartsTooltip formatter={(v) => [fmt(v), "Value"]} />
-          <Area type="monotone" dataKey="value" stroke={color} strokeWidth={2} fill={`url(#g-${gid})`} />
+          <XAxis dataKey="name" interval="preserveStartEnd" {...axis} />
+          <YAxis tickFormatter={fmtCompact} width={48} {...axis} />
+          <RechartsTooltip {...tooltipStyle} formatter={(v) => [fmt(v), "Value"]} />
+          <Area type="monotone" dataKey="value" stroke={color} strokeWidth={2.5} fill={`url(#g-${gid})`} />
         </AreaChart>
       ) : (
         <BarChart data={safeData} margin={{ left: 0, right: 8, top: 8 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={COLORS.borderLight} vertical={false} />
-          <XAxis dataKey="name" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
-          <YAxis tick={{ fontSize: 10 }} tickFormatter={fmtCompact} width={44} />
-          <RechartsTooltip formatter={(v) => [fmt(v), "Value"]} />
+          <XAxis dataKey="name" interval="preserveStartEnd" {...axis} />
+          <YAxis tickFormatter={fmtCompact} width={48} {...axis} />
+          <RechartsTooltip {...tooltipStyle} formatter={(v) => [fmt(v), "Value"]} />
           <Bar dataKey="value" fill={color} radius={[6, 6, 0, 0]} />
         </BarChart>
       )}
@@ -298,13 +310,15 @@ const MetricChart = React.memo(function MetricChart({ data, type = "area", heigh
   );
 });
 
+const toggleSx = { px: 1.25, py: 0.25, fontSize: 12, textTransform: "none" };
+
 /* ============================== Page ============================== */
 export default function AdminDashboard() {
   const { loading: authLoading, isAuthenticated, user, logout } = useAuth();
   const navigate = useNavigate();
   const routeLocation = useLocation();
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
   const prefs = useMemo(loadPrefs, []);
   const [chartType, setChartType] = useState(prefs.chartType === "bar" ? "bar" : "area");
   const [autoRefresh, setAutoRefresh] = useState(prefs.autoRefresh !== false);
@@ -314,6 +328,7 @@ export default function AdminDashboard() {
   const [exportOpen, setExportOpen] = useState(false);
   const [exportChoices, setExportChoices] = useState({ summary: true, bookings: true, revenue: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [mobileNav, setMobileNav] = useState(false);
   const [anchorNotif, setAnchorNotif] = useState(null);
   const [anchorUser, setAnchorUser] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -334,15 +349,13 @@ export default function AdminDashboard() {
   const role = normalizeRole(user?.role);
   const allowed = !authLoading && isAuthenticated && ADMIN_ROLES.has(role);
 
-  // FIX v65 - UserPage open: navigate with fallback + log. If /admin/users route missing in App.jsx, this will show toast instead of blank page.
-  const goTo = useCallback((path, label) => {
-    try { navigate(path); } catch (e) { console.error("[AdminDashboard] navigate failed", path, e); toast.error(`${label || "Page"} open karayla problem ahe - route check kara: ${path}`); }
-  }, [navigate]);
-  const openUsers = useCallback(() => goTo("/admin/users", "Users"), [goTo]);
-  const openProviders = useCallback(() => goTo("/admin/providers", "Providers"), [goTo]);
-  const openBookings = useCallback(() => goTo("/admin/bookings", "Bookings"), [goTo]);
+  // NOTE: navigate() never throws for a missing route - if a page opens blank, add that route in App.jsx.
+  const goTo = useCallback((path) => navigate(path), [navigate]);
+  const openUsers = useCallback(() => goTo("/admin/users"), [goTo]);
+  const openProviders = useCallback(() => goTo("/admin/providers"), [goTo]);
+  const openBookings = useCallback(() => goTo("/admin/bookings"), [goTo]);
 
-  useEffect(() => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ chartType, autoRefresh, refreshSeconds, range })); } catch {} }, [chartType, autoRefresh, refreshSeconds, range]);
+  useEffect(() => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ chartType, autoRefresh, refreshSeconds, range })); } catch { /* storage unavailable */ } }, [chartType, autoRefresh, refreshSeconds, range]);
   useEffect(() => {
     if (authLoading) return;
     if (!isAuthenticated) { navigate("/login", { replace: true, state: { from: routeLocation } }); return; }
@@ -357,7 +370,7 @@ export default function AdminDashboard() {
     if (authRedirectRef.current) return;
     authRedirectRef.current = true;
     toast.info("Your session has expired. Please sign in again.");
-    try { await logout?.(); } catch {}
+    try { await logout?.(); } catch { /* ignore */ }
     navigate("/login", { replace: true, state: { from: routeLocation } });
   }, [logout, navigate, routeLocation]);
 
@@ -375,7 +388,6 @@ export default function AdminDashboard() {
         const raw = await cfg.fetch(controller.signal, paramsRef.current);
         if (stale() || genRef.current[key] !== gens[key]) return { key, skipped: true };
         const mapped = cfg.map(raw);
-        // v65: stats is OBJECT, others are ARRAY - never mix
         const safeMapped = cfg.isObject ? (mapped && typeof mapped === "object" && !Array.isArray(mapped) ? mapped : normalizeStats({})) : (Array.isArray(mapped) ? mapped : []);
         setData((p) => ({ ...p, [key]: safeMapped }));
         setStatus((p) => ({ ...p, [key]: { state: "ready" } }));
@@ -385,7 +397,6 @@ export default function AdminDashboard() {
         if (err?.code === "NOT_IMPLEMENTED") { setStatus((p) => ({ ...p, [key]: { state: "unavailable" } })); return { key, skipped: true }; }
         const httpStatus = err?.response?.status || 0;
         const error = { httpStatus, message: err?.response?.data?.message || err?.message };
-        // v65: Do NOT spam toast for panel errors - panel shows Try Again. Old code showed "API Error: ... .map" toasts.
         console.error(`[AdminDashboard] ${key} failed`, httpStatus || error.message);
         setStatus((p) => { const hadData = p[key]?.state === "ready"; return { ...p, [key]: { state: hadData ? "ready" : "error", stale: hadData, error } }; });
         return { key, ok: false, httpStatus };
@@ -416,7 +427,10 @@ export default function AdminDashboard() {
   const handleStats = useCallback((d) => {
     const s = d?.data || d?.dashboardStats || d;
     if (s?.totalUsers != null) { setData((p) => ({ ...p, stats: normalizeStats(s) })); setStatus((p) => ({ ...p, stats: { state: "ready" } })); }
-    if (d?.revenueTrend) { const arr = safeArray(d.revenueTrend); if (paramsRef.current.days === 7 && arr.length) { setData((p) => ({ ...p, revenue: mapSeries(d.revenueTrend) })); setStatus((p) => ({ ...p, revenue: { state: "ready" } })); } }
+    if (d?.revenueTrend && paramsRef.current.days === 7 && toArray(d.revenueTrend).length) {
+      setData((p) => ({ ...p, revenue: mapSeries(d.revenueTrend) }));
+      setStatus((p) => ({ ...p, revenue: { state: "ready" } }));
+    }
     setLastUpdateTime(new Date());
   }, []);
   const handleAlert = useCallback((a) => { const n = normAlert(a); setAlerts((p) => (p.some((x) => x._key === n._key) ? p : [n, ...p].slice(0, 50))); }, []);
@@ -438,9 +452,13 @@ export default function AdminDashboard() {
     setRefreshing(true);
     if (!connected) reconnect?.();
     const results = await loadPanels(ALL_PANELS);
-    if (mountedRef.current) { setRefreshing(false); const failed = results.filter((r) => r.ok === false).length; if (failed === 0) toast.success("Dashboard refreshed"); else toast.warn(`${failed} section${failed > 1 ? "s" : ""} could not be refreshed`); }
+    if (mountedRef.current) {
+      setRefreshing(false);
+      const failed = results.filter((r) => r.ok === false).length;
+      if (failed === 0) toast.success("Dashboard refreshed"); else toast.warn(`${failed} section${failed > 1 ? "s" : ""} could not be refreshed`);
+    }
   }, [refreshing, connected, reconnect, loadPanels]);
-  const handleSignOut = useCallback(async () => { setAnchorUser(null); try { await logout?.(); } catch {} navigate("/login", { replace: true }); }, [logout, navigate]);
+  const handleSignOut = useCallback(async () => { setAnchorUser(null); try { await logout?.(); } catch { /* ignore */ } navigate("/login", { replace: true }); }, [logout, navigate]);
 
   const stats = data.stats || normalizeStats({});
   const filteredBookings = useMemo(() => {
@@ -449,7 +467,7 @@ export default function AdminDashboard() {
     if (!q) return arr;
     return arr.filter((b) => [b.id, b.customer, b.service, b.status].some((v) => v != null && String(v).toLowerCase().includes(q)));
   }, [data.bookings, searchQuery]);
-  const pieData = useMemo(() => Array.isArray(data.providers) ? data.providers.filter((d) => d.value > 0) : [], [data.providers]);
+  const pieData = useMemo(() => (Array.isArray(data.providers) ? data.providers.filter((d) => d.value > 0) : []), [data.providers]);
   const pieTotal = useMemo(() => pieData.reduce((s, d) => s + d.value, 0), [pieData]);
   const unreadCount = useMemo(() => alerts.filter((a) => !readKeys.has(a._key)).length, [alerts, readKeys]);
   const updatedLabel = safeDistance(lastUpdated) || safeDistance(lastUpdateTime) || "just now";
@@ -458,105 +476,315 @@ export default function AdminDashboard() {
     const stamp = new Date().toISOString().slice(0, 10);
     let files = 0;
     if (exportChoices.summary) { downloadCsv(`quickks-summary-${stamp}.csv`, [["Metric", "Value"], ...STAT_KEYS.map((k) => [k, stats[k]])]); files += 1; }
-    if (exportChoices.bookings) { const bookingsArr = Array.isArray(data.bookings) ? data.bookings : []; downloadCsv(`quickks-bookings-${stamp}.csv`, [["ID", "Customer", "Service", "Amount (INR)", "Status", "Created"], ...bookingsArr.map((b) => [b.id ?? "", b.customer, b.service, b.amount, b.status, b.createdAt ?? ""])]); files += 1; }
-    if (exportChoices.revenue) { const revenueArr = Array.isArray(data.revenue) ? data.revenue : []; downloadCsv(`quickks-revenue-${range}d-${stamp}.csv`, [["Period", "Revenue (INR)"], ...revenueArr.map((r) => [r.name, r.value])]); files += 1; }
+    if (exportChoices.bookings) { const arr = Array.isArray(data.bookings) ? data.bookings : []; downloadCsv(`quickks-bookings-${stamp}.csv`, [["ID", "Customer", "Service", "Amount (INR)", "Status", "Created"], ...arr.map((b) => [b.id ?? "", b.customer, b.service, b.amount, b.status, b.createdAt ?? ""])]); files += 1; }
+    if (exportChoices.revenue) { const arr = Array.isArray(data.revenue) ? data.revenue : []; downloadCsv(`quickks-revenue-${range}d-${stamp}.csv`, [["Period", "Revenue (INR)"], ...arr.map((r) => [r.name, r.value])]); files += 1; }
     if (files) toast.success(`Exported ${files} file${files > 1 ? "s" : ""}`);
     setExportOpen(false);
   }, [exportChoices, stats, data.bookings, data.revenue, range]);
 
-  if (authLoading || !allowed) { return <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh" }}><LoadingSpinner size="large" text="Loading admin..." /></Box>; }
+  if (authLoading || !allowed) {
+    return <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh" }}><LoadingSpinner size="large" text="Loading admin..." /></Box>;
+  }
+
   const showTop = status.topProviders.state !== "unavailable";
   const showDemand = status.demand.state !== "unavailable";
   const showActivity = status.activities.state !== "unavailable";
   const statsStatus = status.stats;
+  const statusColor = connected ? COLORS.success : COLORS.warning;
+  const displayName = user?.fullName || user?.name || user?.firstName || "Administrator";
+  const initial = String(displayName || user?.email || "A")[0].toUpperCase();
+  const topProviders = Array.isArray(data.topProviders) ? data.topProviders : [];
+  const activities = Array.isArray(data.activities) ? data.activities : [];
+
+  const navItems = [
+    { key: "dashboard", label: "Dashboard", icon: FaHome, active: true, onClick: () => window.scrollTo({ top: 0, behavior: "smooth" }) },
+    { key: "users", label: "Users", icon: FaUsers, onClick: openUsers, badge: stats.newUsersToday ? `+${stats.newUsersToday}` : null },
+    { key: "providers", label: "Providers", icon: FaShieldAlt, onClick: openProviders, badge: stats.pendingProviders ? String(stats.pendingProviders) : null },
+    { key: "bookings", label: "Bookings", icon: FaClipboardList, onClick: openBookings, badge: stats.activeBookings ? String(stats.activeBookings) : null },
+  ];
+
+  const sidebar = (
+    <Box component="nav" aria-label="Admin navigation" sx={{ width: SIDEBAR_W, height: "100%", bgcolor: COLORS.sidebar, color: "#cfcde6", display: "flex", flexDirection: "column" }}>
+      <Stack direction="row" spacing={1.5} alignItems="center" sx={{ px: 3, py: 3 }}>
+        <Box sx={{ width: 38, height: 38, borderRadius: 2, bgcolor: "#fff", display: "grid", placeItems: "center", color: COLORS.accent }}><FaBolt size={17} /></Box>
+        <Box>
+          <Typography fontWeight={800} color="#fff" lineHeight={1.2}>Quickks<span style={{ color: COLORS.accent }}>.</span></Typography>
+          <Typography variant="caption" sx={{ color: "#9a98bd" }}>Admin console</Typography>
+        </Box>
+      </Stack>
+      <List sx={{ px: 1.5, flex: 1 }}>
+        {navItems.map((item) => (
+          <ListItemButton
+            key={item.key} onClick={() => { setMobileNav(false); item.onClick(); }}
+            sx={{ borderRadius: 2, mb: 0.5, py: 1.1, bgcolor: item.active ? COLORS.primary : "transparent", color: item.active ? "#fff" : "#cfcde6", "&:hover": { bgcolor: item.active ? COLORS.primary : alpha("#fff", 0.07) } }}
+          >
+            <ListItemIcon sx={{ minWidth: 34, color: "inherit" }}><item.icon size={15} /></ListItemIcon>
+            <ListItemText primary={item.label} primaryTypographyProps={{ fontSize: 14, fontWeight: item.active ? 700 : 500 }} />
+            {item.badge && <Chip label={item.badge} size="small" sx={{ height: 20, fontSize: 11, fontWeight: 700, bgcolor: item.active ? alpha("#fff", 0.2) : alpha(COLORS.accent, 0.9), color: "#fff" }} />}
+          </ListItemButton>
+        ))}
+        <ListItemButton onClick={() => { setMobileNav(false); setSettingsOpen(true); }} sx={{ borderRadius: 2, py: 1.1, "&:hover": { bgcolor: alpha("#fff", 0.07) } }}>
+          <ListItemIcon sx={{ minWidth: 34, color: "inherit" }}><FaCog size={15} /></ListItemIcon>
+          <ListItemText primary="Settings" primaryTypographyProps={{ fontSize: 14, fontWeight: 500 }} />
+        </ListItemButton>
+      </List>
+      <Divider sx={{ borderColor: alpha("#fff", 0.08) }} />
+      <Stack direction="row" spacing={1.5} alignItems="center" sx={{ p: 2.5 }}>
+        <Avatar sx={{ width: 36, height: 36, bgcolor: COLORS.primary, fontSize: 14, fontWeight: 700 }}>{initial}</Avatar>
+        <Box sx={{ minWidth: 0, flex: 1 }}>
+          <Typography variant="body2" fontWeight={600} color="#fff" noWrap>{displayName}</Typography>
+          <Typography variant="caption" sx={{ color: "#9a98bd" }} noWrap component="div">{role.replace(/_/g, " ")}</Typography>
+        </Box>
+        <Tooltip title="Sign out"><IconButton size="small" onClick={handleSignOut} aria-label="Sign out" sx={{ color: "#9a98bd" }}><FaSignOutAlt size={14} /></IconButton></Tooltip>
+      </Stack>
+    </Box>
+  );
 
   return (
     <ErrorBoundary>
-      <Box sx={{ minHeight: "100vh", bgcolor: COLORS.bg }}>
-        {refreshing && <LinearProgress sx={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 9999, height: 3 }} />}
-        <Container maxWidth="xl" sx={{ py: 2 }}>
-          <GlassCard component="header" sx={{ mb: 2 }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
-              <Stack direction="row" spacing={1.5} alignItems="center">
-                <Avatar sx={{ background: "linear-gradient(135deg, #6366f1, #8b5cf6)", width: 40, height: 40 }}><FaBolt size={16} color="white" /></Avatar>
-                <Box><Typography component="h1" variant="h6" sx={{ fontWeight: 800, fontSize: "1.1rem" }}><GradientText component="span">Quickks Admin</GradientText></Typography><Typography variant="caption" color={COLORS.muted}>Updated {updatedLabel} • {connected ? "LIVE" : "POLLING"}</Typography></Box>
+      <Box className="qk-root" sx={{ display: "flex", minHeight: "100vh", bgcolor: COLORS.bg, color: COLORS.text }}>
+        {refreshing && <LinearProgress sx={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 2000, height: 3 }} />}
+
+        {isDesktop ? (
+          <Drawer variant="permanent" open PaperProps={{ sx: { width: SIDEBAR_W, border: 0 } }} sx={{ width: SIDEBAR_W, flexShrink: 0 }}>{sidebar}</Drawer>
+        ) : (
+          <Drawer variant="temporary" open={mobileNav} onClose={() => setMobileNav(false)} ModalProps={{ keepMounted: true }} PaperProps={{ sx: { border: 0 } }}>{sidebar}</Drawer>
+        )}
+
+        <Box component="main" sx={{ flex: 1, minWidth: 0 }}>
+          <Box component="header" sx={{ position: "sticky", top: 0, zIndex: 10, bgcolor: alpha("#fff", 0.92), backdropFilter: "blur(10px)", borderBottom: `1px solid ${COLORS.border}` }}>
+            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: { xs: 2, md: 4 }, height: 68 }}>
+              <Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 0 }}>
+                {!isDesktop && <IconButton onClick={() => setMobileNav(true)} aria-label="Open menu"><FaBars size={18} /></IconButton>}
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography component="h1" fontWeight={800} color={COLORS.ink} noWrap sx={{ fontSize: { xs: "1.05rem", sm: "1.25rem" } }}>Dashboard</Typography>
+                  <Typography variant="caption" color={COLORS.muted} noWrap component="div">Updated {updatedLabel}</Typography>
+                </Box>
               </Stack>
               <Stack direction="row" spacing={0.5} alignItems="center">
-                <TextField size="small" placeholder="Search bookings..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} inputProps={{ "aria-label": "Search recent bookings" }} sx={{ minWidth: isMobile ? 110 : 200 }} InputProps={{ startAdornment: <InputAdornment position="start"><FaSearch size={12} /></InputAdornment> }} />
-                <Tooltip title="Refresh"><span><IconButton size="small" onClick={handleRefresh} disabled={refreshing} aria-label="Refresh dashboard"><FaSync size={14} /></IconButton></span></Tooltip>
-                <Tooltip title="Notifications"><IconButton size="small" onClick={(e) => setAnchorNotif(e.currentTarget)} aria-label={`Notifications, ${unreadCount} unread`}><Badge badgeContent={unreadCount} color="error"><FaBell size={14} /></Badge></IconButton></Tooltip>
-                <Tooltip title="Settings"><IconButton size="small" onClick={() => setSettingsOpen(true)} aria-label="Open settings"><FaCog size={14} /></IconButton></Tooltip>
-                <Tooltip title="Export"><IconButton size="small" onClick={() => setExportOpen(true)} aria-label="Export data"><FaFileExport size={14} /></IconButton></Tooltip>
-                <Avatar component="button" type="button" aria-label="Account menu" onClick={(e) => setAnchorUser(e.currentTarget)} sx={{ width: 30, height: 30, bgcolor: COLORS.primary, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none" }}>{String(user?.fullName || user?.name || user?.firstName || user?.email || "A")[0].toUpperCase()}</Avatar>
+                <Chip size="small" label={connected ? "Live" : "Polling"} sx={{ mr: 1, fontWeight: 600, bgcolor: alpha(statusColor, 0.12), color: statusColor, display: { xs: "none", sm: "inline-flex" } }} />
+                <Tooltip title="Refresh"><span><IconButton onClick={handleRefresh} disabled={refreshing} aria-label="Refresh dashboard"><FaSync size={15} className={refreshing ? "qk-spin" : ""} /></IconButton></span></Tooltip>
+                <Tooltip title="Notifications"><IconButton onClick={(e) => setAnchorNotif(e.currentTarget)} aria-label={`Notifications, ${unreadCount} unread`}><Badge badgeContent={unreadCount} color="error" max={99}><FaBell size={15} /></Badge></IconButton></Tooltip>
+                <Tooltip title="Export"><IconButton onClick={() => setExportOpen(true)} aria-label="Export data"><FaFileExport size={15} /></IconButton></Tooltip>
+                <IconButton onClick={(e) => setAnchorUser(e.currentTarget)} aria-label="Account menu" sx={{ ml: 0.5 }}>
+                  <Avatar sx={{ width: 34, height: 34, bgcolor: COLORS.primary, fontSize: 13, fontWeight: 700 }}>{initial}</Avatar>
+                </IconButton>
               </Stack>
             </Stack>
-          </GlassCard>
-          <Paper role="status" sx={{ p: 1.2, mb: 2, bgcolor: alpha(connected ? COLORS.success : COLORS.warning, 0.06), borderRadius: 2, border: `1px solid ${alpha(connected ? COLORS.success : COLORS.warning, 0.12)}`, boxShadow: "none" }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
-              <Typography variant="caption" color={COLORS.secondary}>{connected ? "Realtime updates are active." : autoRefresh ? `Realtime is offline. Refreshing every ${refreshSeconds}s.` : "Realtime is offline and auto-refresh is off."}</Typography>
-              <Stack direction="row" spacing={1} alignItems="center">{!connected && <Button size="small" onClick={() => reconnect?.()} sx={{ textTransform: "none", fontSize: 11 }}>Reconnect</Button>}<Chip label={connected ? "LIVE" : "POLLING"} size="small" sx={{ height: 20, fontSize: 9, fontWeight: 700 }} /></Stack>
-            </Stack>
-          </Paper>
-          {forbidden && (<Alert severity="error" sx={{ mb: 2, borderRadius: 2 }} action={<Button size="small" onClick={handleSignOut}>Sign out</Button>}>The server refused admin access (403). Sign in again, or ask a super admin to confirm that your account has the admin role.</Alert>)}
-          {stats.pendingProviders > 0 && statsStatus.state === "ready" && (<Alert severity="info" sx={{ mb: 2, borderRadius: 2 }} action={<Button size="small" onClick={openProviders}>Review</Button>}>{stats.pendingProviders} provider{stats.pendingProviders > 1 ? "s are" : " is"} waiting for approval.</Alert>)}
-          <Grid container spacing={2} sx={{ mb: 2 }}>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}><StatCard title="Total users" value={stats.totalUsers} icon={FaUsers} trend={stats.userGrowthRate} status={statsStatus} color="primary" onClick={openUsers} badge={stats.newUsersToday ? `+${stats.newUsersToday} today` : null} subtitle={`${fmtNum(stats.activeUsers)} active`} /></Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}><StatCard title="Providers" value={stats.totalProviders} icon={FaShieldAlt} status={statsStatus} color="success" onClick={openProviders} badge={stats.pendingProviders ? `${stats.pendingProviders} pending` : null} subtitle={`${fmtNum(stats.verifiedProviders)} verified`} /></Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}><StatCard title="Bookings" value={stats.totalBookings} icon={FaClipboardList} trend={stats.bookingGrowthRate} status={statsStatus} color="warning" onClick={openBookings} badge={stats.activeBookings ? `${stats.activeBookings} active` : null} /></Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}><StatCard title="Revenue" value={stats.totalRevenue} format="currency" icon={FaRupeeSign} trend={stats.revenueGrowthRate} status={statsStatus} color="info" /></Grid>
-          </Grid>
-          <Grid container spacing={2} sx={{ mb: 2 }}>
-            <Grid size={{ xs: 12, lg: 8 }}>
-              <Panel title={`Revenue, last ${range} days`} subtitle="Daily trend" status={status.revenue} onRetry={() => retry("revenue")} minHeight={260}
-                actions={<Stack direction="row" spacing={1}><ToggleButtonGroup size="small" exclusive value={range} onChange={(_, v) => v && setRange(v)} aria-label="Revenue range">{REVENUE_RANGES.map((d) => <ToggleButton key={d} value={d} sx={{ px: 1, py: 0.25, fontSize: 11, textTransform: "none" }}>{d}D</ToggleButton>)}</ToggleButtonGroup><ToggleButtonGroup size="small" exclusive value={chartType} onChange={(_, v) => v && setChartType(v)} aria-label="Chart type"><ToggleButton value="area" sx={{ px: 1, py: 0.25, fontSize: 11, textTransform: "none" }}>Area</ToggleButton><ToggleButton value="bar" sx={{ px: 1, py: 0.25, fontSize: 11, textTransform: "none" }}>Bar</ToggleButton></ToggleButtonGroup></Stack>}>
+          </Box>
+
+          <Box sx={{ px: { xs: 2, md: 4 }, py: { xs: 2.5, md: 4 }, maxWidth: 1600, mx: "auto" }}>
+            {!connected && (
+              <Paper role="status" variant="outlined" sx={{ p: 1.5, mb: 3, borderRadius: 2, borderColor: alpha(COLORS.warning, 0.3), bgcolor: alpha(COLORS.warning, 0.06) }}>
+                <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1} flexWrap="wrap">
+                  <Typography variant="body2" color={COLORS.secondary}>{autoRefresh ? `Live updates are offline. Refreshing every ${refreshSeconds}s.` : "Live updates are offline and auto-refresh is off."}</Typography>
+                  <Button size="small" onClick={() => reconnect?.()} sx={{ textTransform: "none" }}>Reconnect</Button>
+                </Stack>
+              </Paper>
+            )}
+            {forbidden && <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }} action={<Button size="small" onClick={handleSignOut}>Sign out</Button>}>The server refused admin access (403). Sign in again, or ask a super admin to confirm that your account has the admin role.</Alert>}
+            {stats.pendingProviders > 0 && statsStatus.state === "ready" && <Alert severity="info" sx={{ mb: 3, borderRadius: 2 }} action={<Button size="small" onClick={openProviders}>Review</Button>}>{stats.pendingProviders} provider{stats.pendingProviders > 1 ? "s are" : " is"} waiting for approval.</Alert>}
+
+            <Box sx={{ display: "grid", gap: 2.5, mb: 3, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(4, 1fr)" } }}>
+              <StatCard title="Total users" value={stats.totalUsers} icon={FaUsers} trend={stats.userGrowthRate} status={statsStatus} color="primary" onClick={openUsers} badge={stats.newUsersToday ? `+${stats.newUsersToday} today` : null} subtitle={`${fmtNum(stats.activeUsers)} active`} />
+              <StatCard title="Providers" value={stats.totalProviders} icon={FaShieldAlt} status={statsStatus} color="success" onClick={openProviders} badge={stats.pendingProviders ? `${stats.pendingProviders} pending` : null} subtitle={`${fmtNum(stats.verifiedProviders)} verified`} />
+              <StatCard title="Bookings" value={stats.totalBookings} icon={FaClipboardList} trend={stats.bookingGrowthRate} status={statsStatus} color="accent" onClick={openBookings} badge={stats.activeBookings ? `${stats.activeBookings} active` : null} />
+              <StatCard title="Revenue" value={stats.totalRevenue} format="currency" icon={FaRupeeSign} trend={stats.revenueGrowthRate} status={statsStatus} color="info" />
+            </Box>
+
+            <Box sx={{ display: "grid", gap: 3, mb: 3, gridTemplateColumns: { xs: "1fr", lg: "2fr 1fr" } }}>
+              <Panel
+                title={`Revenue, last ${range} days`} subtitle="Daily trend" status={status.revenue} onRetry={() => retry("revenue")} minHeight={260}
+                actions={
+                  <Stack direction="row" spacing={1}>
+                    <ToggleButtonGroup size="small" exclusive value={range} onChange={(_, v) => v && setRange(v)} aria-label="Revenue range">
+                      {REVENUE_RANGES.map((d) => <ToggleButton key={d} value={d} sx={toggleSx}>{d}D</ToggleButton>)}
+                    </ToggleButtonGroup>
+                    <ToggleButtonGroup size="small" exclusive value={chartType} onChange={(_, v) => v && setChartType(v)} aria-label="Chart type">
+                      <ToggleButton value="area" sx={toggleSx}>Area</ToggleButton>
+                      <ToggleButton value="bar" sx={toggleSx}>Bar</ToggleButton>
+                    </ToggleButtonGroup>
+                  </Stack>
+                }
+              >
                 <MetricChart data={data.revenue} type={chartType} height={260} currency />
               </Panel>
-            </Grid>
-            <Grid size={{ xs: 12, lg: 4 }}>
-              <Panel title="Provider distribution" status={status.providers} onRetry={() => retry("providers")} minHeight={260}>
-                {pieData.length === 0 ? <EmptyState text="No providers yet" minHeight={260} /> : (<><Box sx={{ height: 180 }}><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={pieData} cx="50%" cy="50%" innerRadius={50} outerRadius={75} dataKey="value" nameKey="name" paddingAngle={2}>{pieData.map((e) => <Cell key={e.name} fill={e.color} />)}</Pie><RechartsTooltip /></PieChart></ResponsiveContainer></Box><Stack spacing={0.5} mt={1}>{pieData.map((e) => (<Stack key={e.name} direction="row" justifyContent="space-between" alignItems="center"><Stack direction="row" spacing={1} alignItems="center"><Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: e.color }} /><Typography variant="caption">{e.name}</Typography></Stack><Typography variant="caption" color={COLORS.muted}>{fmtNum(e.value)} ({pieTotal ? Math.round((e.value / pieTotal) * 100) : 0}%)</Typography></Stack>))}</Stack></>)}
+
+              <Panel title="Provider status" subtitle="Verification breakdown" status={status.providers} onRetry={() => retry("providers")} minHeight={260}>
+                {pieData.length === 0 ? <EmptyState text="No providers yet" minHeight={260} /> : (
+                  <>
+                    <Box sx={{ height: 190 }}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie data={pieData} cx="50%" cy="50%" innerRadius={55} outerRadius={80} dataKey="value" nameKey="name" paddingAngle={3} stroke="none">
+                            {pieData.map((e) => <Cell key={e.name} fill={e.color} />)}
+                          </Pie>
+                          <RechartsTooltip {...tooltipStyle} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </Box>
+                    <Stack spacing={1} mt={1}>
+                      {pieData.map((e) => (
+                        <Stack key={e.name} direction="row" justifyContent="space-between" alignItems="center">
+                          <Stack direction="row" spacing={1} alignItems="center"><Box sx={{ width: 10, height: 10, borderRadius: "3px", bgcolor: e.color }} /><Typography variant="body2">{e.name}</Typography></Stack>
+                          <Typography variant="body2" color={COLORS.muted}>{fmtNum(e.value)} ({pieTotal ? Math.round((e.value / pieTotal) * 100) : 0}%)</Typography>
+                        </Stack>
+                      ))}
+                    </Stack>
+                  </>
+                )}
               </Panel>
-            </Grid>
-          </Grid>
-          <Grid container spacing={2} sx={{ mb: 2 }}>
-            <Grid size={{ xs: 12, lg: showTop ? 8 : 12 }}>
-              <Panel title="Recent bookings" status={status.bookings} onRetry={() => retry("bookings")} minHeight={240} actions={<Button size="small" variant="outlined" onClick={openBookings} sx={{ textTransform: "none", fontSize: 11 }}>View all</Button>}>
+            </Box>
+
+            <Box sx={{ display: "grid", gap: 3, mb: 3, gridTemplateColumns: { xs: "1fr", lg: showTop ? "2fr 1fr" : "1fr" } }}>
+              <Panel
+                title="Recent bookings" status={status.bookings} onRetry={() => retry("bookings")} minHeight={240}
+                actions={
+                  <Stack direction="row" spacing={1.5} alignItems="center" sx={{ width: { xs: "100%", sm: "auto" } }}>
+                    <TextField size="small" placeholder="Search bookings" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} inputProps={{ "aria-label": "Search recent bookings" }} sx={{ flex: 1, minWidth: { sm: 220 } }}
+                      InputProps={{ startAdornment: <InputAdornment position="start"><FaSearch size={13} color={COLORS.muted} /></InputAdornment> }} />
+                    <Button size="small" variant="outlined" onClick={openBookings} sx={{ textTransform: "none", whiteSpace: "nowrap", borderColor: COLORS.border, color: COLORS.text }}>View all</Button>
+                  </Stack>
+                }
+              >
                 {filteredBookings.length === 0 ? <EmptyState text={searchQuery ? "No bookings match your search" : "No bookings yet"} minHeight={160} /> : (
-                  <TableContainer><Table size="small" aria-label="Recent bookings"><TableHead><TableRow>{["ID", "Customer", "Service", "Amount", "Status", "When"].map((h) => <TableCell key={h} scope="col" sx={{ fontWeight: 600, fontSize: 11 }}>{h}</TableCell>)}</TableRow></TableHead><TableBody>{filteredBookings.slice(0, 8).map((b) => { const open = () => b.id != null && goTo(`/admin/bookings/${b.id}`, "Booking"); const c = STATUS_COLORS[b.status] || COLORS.muted; return (<TableRow key={b.key} hover tabIndex={b.id != null ? 0 : -1} onClick={open} onKeyDown={(e) => { if (e.key === "Enter") open(); }} sx={{ cursor: b.id != null ? "pointer" : "default" }}><TableCell sx={{ fontSize: 11 }}>{b.id != null ? `#${b.id}` : "—"}</TableCell><TableCell sx={{ fontSize: 11 }}>{b.customer}</TableCell><TableCell sx={{ fontSize: 11 }}>{b.service}</TableCell><TableCell sx={{ fontWeight: 600, fontSize: 11 }}>{fmtINR(b.amount)}</TableCell><TableCell><Chip label={b.status.replace(/_/g, " ")} size="small" sx={{ height: 20, fontSize: 9, bgcolor: alpha(c, 0.12), color: c, fontWeight: 600 }} /></TableCell><TableCell sx={{ fontSize: 11, color: COLORS.muted, whiteSpace: "nowrap" }}>{safeDistance(b.createdAt) || "—"}</TableCell></TableRow>); })}</TableBody></Table></TableContainer>)}
+                  <TableContainer sx={{ overflowX: "auto" }}>
+                    <Table aria-label="Recent bookings" sx={{ minWidth: 620 }}>
+                      <TableHead>
+                        <TableRow sx={{ "& th": { fontWeight: 600, color: COLORS.muted, bgcolor: "#faf9fd", borderColor: COLORS.border, fontSize: 13 } }}>
+                          {["ID", "Customer", "Service", "Amount", "Status", "When"].map((h) => <TableCell key={h} scope="col">{h}</TableCell>)}
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {filteredBookings.slice(0, 8).map((b) => {
+                          const open = () => b.id != null && goTo(`/admin/bookings/${b.id}`);
+                          const c = STATUS_COLORS[b.status] || COLORS.muted;
+                          return (
+                            <TableRow key={b.key} hover tabIndex={b.id != null ? 0 : -1} onClick={open} onKeyDown={(e) => { if (e.key === "Enter") open(); }} sx={{ cursor: b.id != null ? "pointer" : "default", "& td": { borderColor: COLORS.border, fontSize: 14 } }}>
+                              <TableCell sx={{ fontWeight: 600, color: COLORS.ink }}>{b.id != null ? `#${b.id}` : "-"}</TableCell>
+                              <TableCell>{b.customer}</TableCell>
+                              <TableCell>{b.service}</TableCell>
+                              <TableCell sx={{ fontWeight: 600, color: COLORS.ink }}>{fmtINR(b.amount)}</TableCell>
+                              <TableCell><Chip label={b.status.replace(/_/g, " ")} size="small" sx={{ height: 22, fontSize: 11, fontWeight: 600, textTransform: "capitalize", bgcolor: alpha(c, 0.12), color: c }} /></TableCell>
+                              <TableCell sx={{ color: COLORS.muted, whiteSpace: "nowrap" }}>{safeDistance(b.createdAt) || "-"}</TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                )}
               </Panel>
-            </Grid>
-            {showTop && (<Grid size={{ xs: 12, lg: 4 }}><Panel title="Top providers" subtitle="By completed jobs" status={status.topProviders} onRetry={() => retry("topProviders")} minHeight={240}>{(Array.isArray(data.topProviders) ? data.topProviders : []).length === 0 ? <EmptyState text="No provider activity yet" minHeight={160} /> : (<Stack divider={<Divider flexItem />} spacing={1}>{(Array.isArray(data.topProviders) ? data.topProviders : []).map((p, i) => (<Stack key={p.key} direction="row" alignItems="center" spacing={1.5} onClick={() => p.id != null && goTo(`/admin/providers/${p.id}`, "Provider")} sx={{ py: 0.5, cursor: p.id != null ? "pointer" : "default" }}><Avatar sx={{ width: 30, height: 30, fontSize: 12, bgcolor: alpha(CHART_COLORS[i % CHART_COLORS.length], 0.15), color: CHART_COLORS[i % CHART_COLORS.length], fontWeight: 700 }}>{p.name?.[0]?.toUpperCase() || "P"}</Avatar><Box sx={{ flex: 1, minWidth: 0 }}><Typography variant="body2" noWrap fontWeight={600}>{p.name}</Typography><Typography variant="caption" color={COLORS.muted}>{fmtNum(p.jobs)} jobs{p.revenue ? ` • ${fmtINR(p.revenue)}` : ""}</Typography></Box>{p.rating > 0 && <Stack direction="row" spacing={0.5} alignItems="center"><FaStar size={11} color={COLORS.warning} /><Typography variant="caption" fontWeight={600}>{p.rating.toFixed(1)}</Typography></Stack>}</Stack>))}</Stack>)}</Panel></Grid>)}
-          </Grid>
-          {(showDemand || showActivity) && (
-            <Grid container spacing={2} sx={{ mb: 2 }}>
-              {showDemand && (<Grid size={{ xs: 12, lg: showActivity ? 6 : 12 }}><Panel title="Service demand" subtitle="Bookings, last 30 days" status={status.demand} onRetry={() => retry("demand")} minHeight={240}><MetricChart data={data.demand} type="bar" height={240} color={COLORS.success} /></Panel></Grid>)}
-              {showActivity && (<Grid size={{ xs: 12, lg: showDemand ? 6 : 12 }}><Panel title="Recent activity" status={status.activities} onRetry={() => retry("activities")} minHeight={240}>{(Array.isArray(data.activities) ? data.activities : []).length === 0 ? <EmptyState text="No recent activity" minHeight={160} /> : (<Stack spacing={1.25} sx={{ maxHeight: 280, overflowY: "auto" }}>{(Array.isArray(data.activities) ? data.activities : []).map((a) => (<Stack key={a.key} direction="row" spacing={1.5} alignItems="flex-start"><Box sx={{ mt: 0.75, width: 8, height: 8, borderRadius: "50%", flexShrink: 0, bgcolor: { error: COLORS.danger, warning: COLORS.warning, success: COLORS.success }[a.type] || COLORS.info }} /><Box><Typography variant="body2">{a.text}</Typography><Typography variant="caption" color={COLORS.muted}>{safeDistance(a.at) || "Just now"}</Typography></Box></Stack>))}</Stack>)}</Panel></Grid>)}
-            </Grid>
-          )}
-          <Box sx={{ mt: 4, textAlign: "center" }}><Typography variant="caption" color={COLORS.muted}>© {new Date().getFullYear()} Quickks Admin • {connected ? "Live" : "Offline"}</Typography></Box>
-        </Container>
-        <Menu anchorEl={anchorNotif} open={Boolean(anchorNotif)} onClose={() => setAnchorNotif(null)} PaperProps={{ sx: { width: 360, maxWidth: "92vw", maxHeight: 420, borderRadius: 2 } }}>
-          <Box sx={{ p: 1.5, borderBottom: `1px solid ${COLORS.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}><Typography variant="caption" fontWeight={700}>Notifications ({unreadCount} unread)</Typography>{alerts.length > 0 && <Button size="small" sx={{ fontSize: 10 }} onClick={() => { setReadKeys(new Set(alerts.map((a) => a._key))); markAllAlertsAsRead?.(); }}>Mark all read</Button>}</Box>
-          <Box sx={{ maxHeight: 340, overflowY: "auto" }}>{alerts.length ? alerts.slice(0, 15).map((al) => (<MenuItem key={al._key} sx={{ opacity: readKeys.has(al._key) ? 0.6 : 1, whiteSpace: "normal", alignItems: "flex-start", gap: 1 }} onClick={() => { setReadKeys((p) => new Set(p).add(al._key)); markAlertAsRead?.(al.id); }}><Box sx={{ mt: 0.75, width: 8, height: 8, borderRadius: "50%", flexShrink: 0, bgcolor: al._color }} /><Box><Typography variant="caption" fontWeight={600}>{al.title || al.message}</Typography><Typography variant="caption" sx={{ display: "block", color: COLORS.muted, fontSize: 10 }}>{safeDistance(al.timestamp) || "Just now"}</Typography></Box></MenuItem>)) : <Box sx={{ p: 3, textAlign: "center" }}><Typography variant="caption" color={COLORS.muted}>No notifications</Typography></Box>}</Box>
+
+              {showTop && (
+                <Panel title="Top providers" subtitle="By completed jobs" status={status.topProviders} onRetry={() => retry("topProviders")} minHeight={240}>
+                  {topProviders.length === 0 ? <EmptyState text="No provider activity yet" minHeight={160} /> : (
+                    <Stack divider={<Divider flexItem />} spacing={1.25}>
+                      {topProviders.map((p, i) => (
+                        <Stack key={p.key} direction="row" alignItems="center" spacing={1.5} onClick={() => p.id != null && goTo(`/admin/providers/${p.id}`)} sx={{ pt: i ? 1.25 : 0, cursor: p.id != null ? "pointer" : "default" }}>
+                          <Avatar sx={{ width: 36, height: 36, fontSize: 14, bgcolor: alpha(CHART_COLORS[i % CHART_COLORS.length], 0.15), color: CHART_COLORS[i % CHART_COLORS.length], fontWeight: 700 }}>{p.name?.[0]?.toUpperCase() || "P"}</Avatar>
+                          <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Typography variant="body2" noWrap fontWeight={700} color={COLORS.ink}>{p.name}</Typography>
+                            <Typography variant="caption" color={COLORS.muted}>{fmtNum(p.jobs)} jobs{p.revenue ? ` | ${fmtINR(p.revenue)}` : ""}</Typography>
+                          </Box>
+                          {p.rating > 0 && <Stack direction="row" spacing={0.5} alignItems="center"><FaStar size={12} color={COLORS.warning} /><Typography variant="body2" fontWeight={700}>{p.rating.toFixed(1)}</Typography></Stack>}
+                        </Stack>
+                      ))}
+                    </Stack>
+                  )}
+                </Panel>
+              )}
+            </Box>
+
+            {(showDemand || showActivity) && (
+              <Box sx={{ display: "grid", gap: 3, mb: 3, gridTemplateColumns: { xs: "1fr", lg: showDemand && showActivity ? "1fr 1fr" : "1fr" } }}>
+                {showDemand && (
+                  <Panel title="Service demand" subtitle="Bookings, last 30 days" status={status.demand} onRetry={() => retry("demand")} minHeight={240}>
+                    <MetricChart data={data.demand} type="bar" height={240} color={COLORS.accent} />
+                  </Panel>
+                )}
+                {showActivity && (
+                  <Panel title="Recent activity" subtitle="Latest events on the platform" status={status.activities} onRetry={() => retry("activities")} minHeight={240}>
+                    {activities.length === 0 ? <EmptyState text="No recent activity" minHeight={160} /> : (
+                      <Stack spacing={1.75} sx={{ maxHeight: 300, overflowY: "auto", pr: 1 }}>
+                        {activities.map((a) => (
+                          <Stack key={a.key} direction="row" spacing={1.5} alignItems="flex-start">
+                            <Box sx={{ mt: 0.8, width: 9, height: 9, borderRadius: "50%", flexShrink: 0, bgcolor: { error: COLORS.danger, warning: COLORS.warning, success: COLORS.success }[a.type] || COLORS.info }} />
+                            <Box><Typography variant="body2" color={COLORS.ink}>{a.text}</Typography><Typography variant="caption" color={COLORS.muted}>{safeDistance(a.at) || "Just now"}</Typography></Box>
+                          </Stack>
+                        ))}
+                      </Stack>
+                    )}
+                  </Panel>
+                )}
+              </Box>
+            )}
+
+            <Typography variant="caption" color={COLORS.muted} component="div" sx={{ textAlign: "center", mt: 5 }}>&copy; {new Date().getFullYear()} Quickks Technologies</Typography>
+          </Box>
+        </Box>
+
+        {/* Notifications */}
+        <Menu anchorEl={anchorNotif} open={Boolean(anchorNotif)} onClose={() => setAnchorNotif(null)} PaperProps={{ sx: { width: 380, maxWidth: "calc(100vw - 32px)", maxHeight: 460, borderRadius: 3, border: `1px solid ${COLORS.border}` } }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ px: 2, py: 1.5, borderBottom: `1px solid ${COLORS.border}` }}>
+            <Typography fontWeight={700}>Notifications{unreadCount > 0 ? ` (${unreadCount})` : ""}</Typography>
+            {alerts.length > 0 && <Button size="small" sx={{ textTransform: "none" }} onClick={() => { setReadKeys(new Set(alerts.map((a) => a._key))); markAllAlertsAsRead?.(); }}>Mark all read</Button>}
+          </Stack>
+          <Box sx={{ maxHeight: 360, overflowY: "auto" }}>
+            {alerts.length ? alerts.slice(0, 15).map((al) => (
+              <MenuItem key={al._key} sx={{ opacity: readKeys.has(al._key) ? 0.6 : 1, whiteSpace: "normal", alignItems: "flex-start", gap: 1.5, py: 1.5 }} onClick={() => { setReadKeys((p) => new Set(p).add(al._key)); markAlertAsRead?.(al.id); }}>
+                <Box sx={{ mt: 0.8, width: 9, height: 9, borderRadius: "50%", flexShrink: 0, bgcolor: al._color }} />
+                <Box><Typography variant="body2" fontWeight={600}>{al.title || al.message}</Typography><Typography variant="caption" color={COLORS.muted}>{safeDistance(al.timestamp) || "Just now"}</Typography></Box>
+              </MenuItem>
+            )) : <EmptyState text="You're all caught up" minHeight={120} />}
+          </Box>
         </Menu>
-        <Menu anchorEl={anchorUser} open={Boolean(anchorUser)} onClose={() => setAnchorUser(null)}>
-          <Box sx={{ px: 2, py: 1 }}><Typography variant="body2" fontWeight={700}>{user?.fullName || user?.name || "Admin"}</Typography><Typography variant="caption" color={COLORS.muted}>{role.replace(/_/g, " ")}</Typography></Box><Divider />
-          <MenuItem onClick={() => { setAnchorUser(null); goTo("/profile", "Profile"); }}><FaUserCheck style={{ marginRight: 8 }} />Profile</MenuItem>
-          <MenuItem onClick={() => { setAnchorUser(null); setSettingsOpen(true); }}><FaCog style={{ marginRight: 8 }} />Settings</MenuItem>
-          <MenuItem onClick={handleSignOut}><FaSignOutAlt style={{ marginRight: 8 }} />Sign out</MenuItem>
+
+        {/* Account */}
+        <Menu anchorEl={anchorUser} open={Boolean(anchorUser)} onClose={() => setAnchorUser(null)} PaperProps={{ sx: { width: 220, borderRadius: 3, border: `1px solid ${COLORS.border}` } }}>
+          <Box sx={{ px: 2, py: 1 }}><Typography variant="body2" fontWeight={700}>{displayName}</Typography><Typography variant="caption" color={COLORS.muted}>{role.replace(/_/g, " ")}</Typography></Box>
+          <Divider />
+          <MenuItem onClick={() => { setAnchorUser(null); goTo("/profile"); }}><FaUserCheck style={{ marginRight: 10 }} />Profile</MenuItem>
+          <MenuItem onClick={() => { setAnchorUser(null); setSettingsOpen(true); }}><FaCog style={{ marginRight: 10 }} />Settings</MenuItem>
+          <MenuItem onClick={handleSignOut} sx={{ color: COLORS.danger }}><FaSignOutAlt style={{ marginRight: 10 }} />Sign out</MenuItem>
         </Menu>
-        <Drawer anchor="right" open={settingsOpen} onClose={() => setSettingsOpen(false)} PaperProps={{ sx: { width: 320, maxWidth: "92vw", p: 2.5 } }}>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}><Typography variant="subtitle2" fontWeight={700}>Settings</Typography><IconButton size="small" onClick={() => setSettingsOpen(false)} aria-label="Close settings"><FaTimes size={14} /></IconButton></Stack>
-          <FormControlLabel control={<Switch checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} size="small" />} label={<Typography variant="caption">Auto-refresh when realtime is offline</Typography>} />
-          <Typography variant="caption" color={COLORS.muted} sx={{ display: "block", mt: 2, mb: 0.5 }}>Refresh interval</Typography>
-          <ToggleButtonGroup size="small" exclusive value={refreshSeconds} onChange={(_, v) => v && setRefreshSeconds(v)} disabled={!autoRefresh} aria-label="Refresh interval">{INTERVAL_OPTIONS.map((s) => <ToggleButton key={s} value={s} sx={{ px: 1.5, textTransform: "none", fontSize: 12 }}>{s}s</ToggleButton>)}</ToggleButtonGroup>
+
+        {/* Settings */}
+        <Drawer anchor="right" open={settingsOpen} onClose={() => setSettingsOpen(false)} PaperProps={{ sx: { width: 340, maxWidth: "100vw", p: 3 } }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
+            <Typography variant="h6" fontWeight={700} color={COLORS.ink}>Settings</Typography>
+            <IconButton onClick={() => setSettingsOpen(false)} aria-label="Close settings"><FaTimes size={16} /></IconButton>
+          </Stack>
+          <FormControlLabel control={<Switch checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} />} label={<Typography variant="body2">Auto-refresh when live updates are offline</Typography>} />
+          <Typography variant="caption" color={COLORS.muted} sx={{ display: "block", mt: 2.5, mb: 1 }}>Refresh interval</Typography>
+          <ToggleButtonGroup size="small" exclusive value={refreshSeconds} onChange={(_, v) => v && setRefreshSeconds(v)} disabled={!autoRefresh} aria-label="Refresh interval">
+            {INTERVAL_OPTIONS.map((s) => <ToggleButton key={s} value={s} sx={{ px: 1.75, textTransform: "none" }}>{s}s</ToggleButton>)}
+          </ToggleButtonGroup>
         </Drawer>
-        <Dialog open={exportOpen} onClose={() => setExportOpen(false)} maxWidth="xs" fullWidth>
-          <DialogTitle sx={{ fontSize: 15, fontWeight: 700 }}>Export data (CSV)</DialogTitle>
-          <DialogContent><Stack>{[{ id: "summary", label: "Summary (all KPIs)" }, { id: "bookings", label: "Recent bookings" }, { id: "revenue", label: `Revenue trend (${range} days)` }].map((o) => (<FormControlLabel key={o.id} label={<Typography variant="body2">{o.label}</Typography>} control={<Checkbox size="small" checked={exportChoices[o.id]} onChange={(e) => setExportChoices((p) => ({ ...p, [o.id]: e.target.checked }))} />} />))}</Stack></DialogContent>
-          <DialogActions><Button size="small" onClick={() => setExportOpen(false)}>Cancel</Button><Button size="small" variant="contained" onClick={handleExport} disabled={!Object.values(exportChoices).some(Boolean)}>Download</Button></DialogActions>
+
+        {/* Export */}
+        <Dialog open={exportOpen} onClose={() => setExportOpen(false)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+          <DialogTitle sx={{ fontWeight: 700 }}>Export data (CSV)</DialogTitle>
+          <DialogContent>
+            <Stack>
+              {[{ id: "summary", label: "Summary (all KPIs)" }, { id: "bookings", label: "Recent bookings" }, { id: "revenue", label: `Revenue trend (${range} days)` }].map((o) => (
+                <FormControlLabel key={o.id} label={<Typography variant="body2">{o.label}</Typography>} control={<Checkbox checked={exportChoices[o.id]} onChange={(e) => setExportChoices((p) => ({ ...p, [o.id]: e.target.checked }))} />} />
+              ))}
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ p: 2 }}>
+            <Button onClick={() => setExportOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
+            <Button variant="contained" disableElevation onClick={handleExport} disabled={!Object.values(exportChoices).some(Boolean)} sx={{ textTransform: "none", bgcolor: COLORS.primary, "&:hover": { bgcolor: COLORS.primaryDark } }}>Download</Button>
+          </DialogActions>
         </Dialog>
+
         <ToastContainer position="bottom-right" autoClose={3000} />
+        <style>{`
+          .qk-root, .qk-root *:not(svg) { font-family: 'Outfit', 'Inter', system-ui, sans-serif; }
+          .qk-spin { animation: qk-spin 1s linear infinite; }
+          @keyframes qk-spin { to { transform: rotate(360deg); } }
+          @media (prefers-reduced-motion: reduce) { .qk-spin { animation: none; } }
+        `}</style>
       </Box>
     </ErrorBoundary>
   );

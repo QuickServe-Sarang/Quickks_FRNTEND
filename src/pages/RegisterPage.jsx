@@ -460,7 +460,7 @@ function RegisterPage() {
               </Box>
             )}
             <Box sx={{ px: 3, py: 1.4, bgcolor: "#f9fafb", borderTop: "1px solid #f3f4f6", textAlign: "center" }}>
-              <Typography sx={{ fontSize: 10.5, color: "#9ca3af", fontFamily: FONT, lineHeight: 1.5 }}>By creating account, you agree to Quickks Conditions and Privacy Notice.<br />© 2024-2026 Quickks Technologies Pvt Ltd</Typography>
+              <Typography sx={{ fontSize: 10.5, color: "#9ca3af", fontFamily: FONT, lineHeight: 1.5 }}>By creating account, you agree to Quickks Conditions and Privacy Notice.<br />© 2026 Quickks Fast.Reliable.On Time.</Typography>
             </Box>
           </Paper>
         </motion.div>
