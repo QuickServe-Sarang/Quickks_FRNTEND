@@ -45,7 +45,7 @@ const SectionTitle = styled(Typography)({
   },
 });
 
-const NavLink = styled(Link)(({ active }) => ({
+const NavLink = styled(Link, { shouldForwardProp: (p) => p !== "active" })(({ active }) => ({
   color: active ? "#fbbf24" : "#94a3b8",
   textDecoration: "none",
   fontSize: "0.92rem",
@@ -74,7 +74,7 @@ const SocialBtn = styled(IconButton)({
   transition: "all 0.22s ease",
 });
 
-const BackTop = styled(IconButton)(({ visible }) => ({
+const BackTop = styled(IconButton, { shouldForwardProp: (p) => p !== "visible" })(({ visible }) => ({
   position: "fixed",
   right: 20,
   bottom: 20,
@@ -91,7 +91,7 @@ const BackTop = styled(IconButton)(({ visible }) => ({
   "&:hover": { backgroundColor: "#f59e0b", transform: "translateY(-2px)" },
 }));
 
-const TrustBadge = styled(Chip)(({ variant }) => ({
+const TrustBadge = styled(Chip, { shouldForwardProp: (p) => p !== "variant" })(({ variant }) => ({
   fontWeight: 700,
   fontSize: "0.75rem",
   height: 28,
@@ -100,22 +100,22 @@ const TrustBadge = styled(Chip)(({ variant }) => ({
   cursor: "default",
   "&:hover": { transform: "translateY(-1px)", boxShadow: "0 4px 12px rgba(0,0,0,0.15)" },
   ...(variant === "success" && {
-    bgcolor: "rgba(16,185,129,0.12)",
+    backgroundColor: "rgba(16,185,129,0.12)",
     color: "#6ee7b7",
     border: "1px solid rgba(16,185,129,0.25)",
   }),
   ...(variant === "warning" && {
-    bgcolor: "rgba(251,191,36,0.12)",
+    backgroundColor: "rgba(251,191,36,0.12)",
     color: "#fde68a",
     border: "1px solid rgba(251,191,36,0.25)",
   }),
   ...(variant === "info" && {
-    bgcolor: "rgba(99,102,241,0.12)",
+    backgroundColor: "rgba(99,102,241,0.12)",
     color: "#a5b4fc",
     border: "1px solid rgba(99,102,241,0.25)",
   }),
   ...(variant === "neutral" && {
-    bgcolor: "rgba(255,255,255,0.06)",
+    backgroundColor: "rgba(255,255,255,0.06)",
     color: "#e2e8f0",
     border: "1px solid rgba(255,255,255,0.10)",
   }),
@@ -140,7 +140,12 @@ const IconActionBox = styled("a")({
   },
 });
 
-const Footer = () => {
+/**
+ * Props:
+ *  - showBackToTop (default true): HomePage already has its own scroll-to-top button,
+ *    so use <Footer showBackToTop={false} /> there to avoid two buttons overlapping.
+ */
+const Footer = ({ showBackToTop = true }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -201,10 +206,12 @@ const Footer = () => {
   ], []);
 
   useEffect(() => {
+    if (!showBackToTop) return undefined;
     const onScroll = () => setShowTop(window.scrollY > 420);
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [showBackToTop]);
 
   const handleNewsletter = useCallback(async (e) => {
     e.preventDefault();
@@ -284,28 +291,79 @@ const Footer = () => {
           <Grid item xs={12} md={4.5}>
             <Stack spacing={2.4}>
               <Box>
+                {/* ───────── Logo + copyright card ───────── */}
                 <Box
                   component={Link}
                   to="/"
+                  aria-label="Quickks home"
                   sx={{
                     display: "inline-flex",
                     alignItems: "center",
+                    gap: { xs: 1.4, sm: 1.8 },
+                    maxWidth: "100%",
+                    boxSizing: "border-box",
+                    p: { xs: 1.2, sm: 1.5 },
+                    pr: { xs: 1.8, sm: 2.4 },
                     textDecoration: "none",
+                    bgcolor: "rgba(255,255,255,0.05)",
+                    border: "1px solid rgba(255,255,255,0.12)",
+                    borderRadius: "18px",
+                    boxShadow: "0 10px 28px -14px rgba(0,0,0,0.55)",
+                    transition: "border-color 0.25s, background 0.25s, transform 0.25s",
+                    "&:hover": { borderColor: "#fbbf24", bgcolor: "rgba(255,255,255,0.08)", transform: "translateY(-2px)" },
+                    "&:focus-visible": { outline: "2px solid #fbbf24", outlineOffset: 3 },
                   }}
                 >
                   <Box
-                    component="img"
-                    src={quickksLogo}
-                    alt="Quickks - Fast. Reliable. On Time."
                     sx={{
-                      height: { xs: 56, md: 68 },
-                      width: "auto",
-                      objectFit: "contain",
-                      borderRadius: 1.5,
+                      width: { xs: 54, sm: 64 },
+                      height: { xs: 54, sm: 64 },
+                      flexShrink: 0,
+                      display: "grid",
+                      placeItems: "center",
+                      bgcolor: "#fff",
+                      borderRadius: "14px",
+                      boxShadow: "0 6px 16px -6px rgba(0,0,0,0.5)",
                     }}
-                  />
+                  >
+                    <Box
+                      component="img"
+                      src={quickksLogo}
+                      alt="Quickks logo"
+                      sx={{ width: "78%", height: "78%", objectFit: "contain" }}
+                    />
+                  </Box>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography
+                      component="span"
+                      sx={{
+                        display: "block",
+                        color: "#fff",
+                        fontWeight: 800,
+                        fontSize: { xs: "0.95rem", sm: "1.05rem" },
+                        letterSpacing: "-0.01em",
+                        lineHeight: 1.3,
+                      }}
+                    >
+                      © {year} Quickks
+                    </Typography>
+                    <Typography
+                      component="span"
+                      sx={{
+                        display: "block",
+                        color: "#fbbf24",
+                        fontWeight: 700,
+                        fontSize: { xs: "0.82rem", sm: "0.92rem" },
+                        lineHeight: 1.4,
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      Fast.Reliable.On Time.
+                    </Typography>
+                  </Box>
                 </Box>
-                <Typography sx={{ mt: 1.6, color: "#94a3b8", lineHeight: 1.75, fontSize: "0.95rem", maxWidth: 400 }}>
+
+                <Typography sx={{ mt: 1.8, color: "#94a3b8", lineHeight: 1.75, fontSize: "0.95rem", maxWidth: 400 }}>
                   Quickks connects you with trusted electricians, appliance repair experts and smart home pros. Verified, on-time and warranty backed across Pune and 25+ cities.
                   <Box component="span" sx={{ display: "block", mt: 1, color: "#cbd5e1", fontWeight: 600 }}>
                     Need help?{" "}
@@ -321,7 +379,7 @@ const Footer = () => {
               </Box>
 
               <Stack spacing={1.4}>
-                {/* Email Support + Clickable Email Logo */}
+                {/* Email Support */}
                 <Stack direction="row" spacing={1.2} alignItems="center">
                   <Tooltip title={`Email ${CONTACT.EMAIL}`} arrow>
                     <IconActionBox
@@ -346,7 +404,7 @@ const Footer = () => {
                   </Box>
                 </Stack>
 
-                {/* Call Us + Clickable Phone Logo */}
+                {/* Call Us */}
                 <Stack direction="row" spacing={1.2} alignItems="center">
                   <Tooltip title={`Call ${CONTACT.PHONE_DISPLAY}`} arrow>
                     <IconActionBox
@@ -371,7 +429,7 @@ const Footer = () => {
                   </Box>
                 </Stack>
 
-                {/* Headquarters + Clickable Location Logo */}
+                {/* Headquarters */}
                 <Stack direction="row" spacing={1.2} alignItems="flex-start">
                   <Tooltip title="Open location in Google Maps" arrow>
                     <IconActionBox
@@ -413,12 +471,12 @@ const Footer = () => {
 
           <Grid item xs={6} md={2}>
             <SectionTitle>Quick Links</SectionTitle>
-            <Stack spacing={1.2}>{quickLinks.map((l) => (<NavLink key={l.name} to={l.path} active={location.pathname === l.path ? 1 : 0}>{l.name}</NavLink>))}</Stack>
+            <Stack spacing={1.2} alignItems="flex-start">{quickLinks.map((l) => (<NavLink key={l.name} to={l.path} active={location.pathname === l.path ? 1 : 0}>{l.name}</NavLink>))}</Stack>
           </Grid>
 
           <Grid item xs={6} md={2.5}>
             <SectionTitle>Our Services</SectionTitle>
-            <Stack spacing={1.2}>{serviceLinks.map((l) => (<NavLink key={l.name} to={l.path} active={location.pathname === l.path ? 1 : 0}>{l.name}</NavLink>))}</Stack>
+            <Stack spacing={1.2} alignItems="flex-start">{serviceLinks.map((l) => (<NavLink key={l.name} to={l.path} active={location.pathname === l.path ? 1 : 0}>{l.name}</NavLink>))}</Stack>
             <Box
               component="a"
               href={`tel:${CONTACT.PHONE_TEL}`}
@@ -435,7 +493,7 @@ const Footer = () => {
                 "&:hover": { bgcolor: "rgba(251,191,36,0.14)" },
               }}
             >
-              <Zap size={16} color="#fbbf24" />
+              <Zap size={16} color="#fbbf24" style={{ flexShrink: 0 }} />
               <Typography variant="caption" sx={{ color: "#fde68a", fontWeight: 700, fontSize: "0.78rem" }}>
                 Emergency? Call {CONTACT.PHONE_DISPLAY}
               </Typography>
@@ -472,15 +530,15 @@ const Footer = () => {
                 size="small"
                 type="email"
                 autoComplete="email"
-                inputProps={{ maxLength: 100 }}
-                aria-label="Newsletter email"
+                inputProps={{ maxLength: 100, "aria-label": "Newsletter email" }}
                 sx={{
                   flex: 1,
+                  minWidth: 0,
                   "& .MuiOutlinedInput-root": {
                     borderRadius: 999,
                     bgcolor: "transparent",
                     "& fieldset": { border: "none" },
-                    "& input": { color: "#e2e8f0", py: 1.1, fontSize: "0.9rem", "&::placeholder": { color: "#64748b" } },
+                    "& input": { color: "#e2e8f0", py: 1.1, fontSize: "0.9rem", "&::placeholder": { color: "#64748b", opacity: 1 } },
                   },
                 }}
               />
@@ -492,6 +550,7 @@ const Footer = () => {
                   minWidth: 44,
                   width: 44,
                   height: 44,
+                  flexShrink: 0,
                   borderRadius: "50%",
                   bgcolor: "#fbbf24",
                   color: "#0f172a",
@@ -549,10 +608,11 @@ const Footer = () => {
 
       <Divider sx={{ borderColor: "rgba(255,255,255,0.06)" }} />
 
+      {/* Bottom bar */}
       <Container maxWidth="lg" sx={{ py: 2.6 }}>
         <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" alignItems={{ xs: "flex-start", md: "center" }} spacing={1.6}>
           <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.85rem", lineHeight: 1.5 }}>
-            © {year} Quickks Fast.Reliable.On Time. All rights reserved. Made in Pune with <Box component="span" sx={{ color: "#f87171" }}>♥</Box> for Bharat.{" "}
+           © 2026 Quickks Fast.Reliable.On Time. All rights reserved. Made in Pune with <Box component="span" sx={{ color: "#f87171" }}>♥</Box> for Bharat.{" "}
             <Box component="span" sx={{ display: { xs: "block", sm: "inline" }, mt: { xs: 0.5, sm: 0 } }}>
               Secure contact:{" "}
               <Box component="a" href={`mailto:${CONTACT.EMAIL}`} sx={{ color: "#94a3b8", textDecoration: "none", "&:hover": { color: "#fbbf24", textDecoration: "underline" } }}>
@@ -572,9 +632,10 @@ const Footer = () => {
               </Typography>
             ))}
             <Typography
-              component="span"
+              component="button"
+              type="button"
               onClick={() => navigate("/cookies")}
-              sx={{ color: "#64748b", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", "&:hover": { color: "#e2e8f0" } }}
+              sx={{ background: "none", border: "none", p: 0, fontFamily: "inherit", color: "#64748b", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", "&:hover": { color: "#e2e8f0" }, "&:focus-visible": { outline: "2px solid #fbbf24", borderRadius: 1 } }}
             >
               Cookies
             </Typography>
@@ -582,7 +643,9 @@ const Footer = () => {
         </Stack>
       </Container>
 
-      <BackTop visible={showTop ? 1 : 0} onClick={scrollTop} aria-label="Back to top"><ArrowUp size={20} /></BackTop>
+      {showBackToTop && (
+        <BackTop visible={showTop ? 1 : 0} onClick={scrollTop} aria-label="Back to top"><ArrowUp size={20} /></BackTop>
+      )}
     </Root>
   );
 };
