@@ -68,6 +68,7 @@ import {
 
 import { useAuth } from "../../contexts/AuthContext";
 import api from "../../api/api";
+import logo from "../../assets/logo.png";
 
 const BookingForm = lazy(() => import("../../components/BookingForm"));
 const RatingModal = lazy(() => import("../../components/rating/RatingModal"));
@@ -666,20 +667,12 @@ const DashboardContent = () => {
           <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ height: 72 }}>
             <Stack direction="row" alignItems="center" spacing={1.5}>
               <Box
-                sx={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 3,
-                  border: `1px solid ${C.line}`,
-                  display: "grid",
-                  placeItems: "center",
-                  fontWeight: 900,
-                  color: C.teal,
-                  fontSize: 22
-                }}
-              >
-                Q
-              </Box>
+                component="img"
+                src={logo}
+                alt="Quickks logo"
+                onClick={() => navigate("/customer/dashboard")}
+                sx={{ width: 50, height: 50, objectFit: "contain", cursor: "pointer", display: "block" }}
+              />
               <Typography variant="h5" fontWeight={800} sx={{ letterSpacing: -0.5 }}>
                 Quickks<span style={{ color: C.teal }}>.</span>
               </Typography>

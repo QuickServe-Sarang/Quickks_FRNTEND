@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useCallback, useMemo, useRef, useId } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
@@ -45,6 +44,12 @@ const CHART_COLORS = [COLORS.primary, COLORS.accent, COLORS.success, COLORS.info
 const STATUS_COLORS = {
   PENDING: COLORS.warning, CONFIRMED: COLORS.info, ASSIGNED: COLORS.info, IN_PROGRESS: COLORS.primary,
   COMPLETED: COLORS.success, CANCELLED: COLORS.danger, REJECTED: COLORS.danger, REFUNDED: COLORS.muted,
+};
+// FIX: provider status chart la status pramane colour (order pramane nahi)
+const PROVIDER_STATUS_COLORS = {
+  VERIFIED: COLORS.success, APPROVED: COLORS.success, ACTIVE: COLORS.success,
+  PENDING: COLORS.warning,
+  REJECTED: COLORS.danger, SUSPENDED: COLORS.danger, BANNED: COLORS.danger,
 };
 
 /* ============================== Helpers ============================== */
@@ -121,32 +126,36 @@ const colorByName = (() => {
   const map = new Map();
   return (name) => { const key = name || "Unknown"; if (!map.has(key)) map.set(key, CHART_COLORS[map.size % CHART_COLORS.length]); return map.get(key); };
 })();
+// FIX: status la fixed colour, nasel tar fallback
+const providerColor = (name) => PROVIDER_STATUS_COLORS[String(name || "").toUpperCase()] || colorByName(name);
 const mapDistribution = (raw) => {
   const unwrap = (v) => (v && typeof v === "object" ? (v.data ?? v.distribution ?? v.providerDistribution ?? v) : v);
   const candidate = unwrap(raw);
   if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
     const entries = objectToEntries(candidate);
-    if (entries) return entries.map((i) => ({ name: i.name, value: num(i.value), color: colorByName(i.name) }));
+    if (entries) return entries.map((i) => ({ name: i.name, value: num(i.value), color: providerColor(i.name) }));
   }
   return toArray(raw).map((i) => {
     const name = i?.label || i?.name || i?.status || i?.verificationStatus || "Unknown";
-    return { name, value: num(i?.count ?? i?.value ?? i?.total), color: i?.color || colorByName(name) };
+    return { name, value: num(i?.count ?? i?.value ?? i?.total), color: i?.color || providerColor(name) };
   });
 };
+// FIX: _id support (MongoDB)
 const mapBookings = (raw) =>
   toArray(raw).map((b, i) => ({
-    key: b?.id ?? b?.bookingId ?? `row-${i}`,
-    id: b?.id ?? b?.bookingId ?? null,
+    key: b?.id ?? b?.bookingId ?? b?._id ?? `row-${i}`,
+    id: b?.id ?? b?.bookingId ?? b?._id ?? null,
     customer: b?.customerName || b?.customer?.name || b?.customer?.fullName || b?.user?.name || "Unknown",
     service: b?.serviceType || b?.service?.name || b?.serviceName || b?.service || "-",
     amount: num(b?.totalAmount ?? b?.amount ?? b?.price),
     status: String(b?.status || "PENDING").toUpperCase(),
     createdAt: b?.createdAt || b?.bookingDate || b?.timestamp || null,
   }));
+// FIX: _id support (MongoDB)
 const mapTopProviders = (raw) =>
   toArray(raw).map((p, i) => ({
-    key: p?.id ?? p?.providerId ?? `prov-${i}`,
-    id: p?.id ?? p?.providerId ?? null,
+    key: p?.id ?? p?.providerId ?? p?._id ?? `prov-${i}`,
+    id: p?.id ?? p?.providerId ?? p?._id ?? null,
     name: p?.name || p?.fullName || p?.providerName || p?.user?.name || "Provider",
     rating: num(p?.rating ?? p?.averageRating),
     jobs: num(p?.completedBookings ?? p?.totalBookings ?? p?.bookings ?? p?.jobs ?? p?.completedJobs),
@@ -154,7 +163,7 @@ const mapTopProviders = (raw) =>
   }));
 const mapActivities = (raw) =>
   toArray(raw).map((a, i) => ({
-    key: a?.id ?? `act-${i}`,
+    key: a?.id ?? a?._id ?? `act-${i}`,
     text: a?.title || a?.message || a?.description || a?.action || "Activity",
     at: a?.timestamp || a?.createdAt || a?.time || null,
     type: String(a?.type || a?.severity || "info").toLowerCase(),
@@ -681,7 +690,17 @@ export default function AdminDashboard() {
                   {topProviders.length === 0 ? <EmptyState text="No provider activity yet" minHeight={160} /> : (
                     <Stack divider={<Divider flexItem />} spacing={1.25}>
                       {topProviders.map((p, i) => (
-                        <Stack key={p.key} direction="row" alignItems="center" spacing={1.5} onClick={() => p.id != null && goTo(`/admin/providers/${p.id}`)} sx={{ pt: i ? 1.25 : 0, cursor: p.id != null ? "pointer" : "default" }}>
+                        <Stack
+                          key={p.key}
+                          direction="row"
+                          alignItems="center"
+                          spacing={1.5}
+                          role="button"
+                          tabIndex={p.id != null ? 0 : -1}
+                          onKeyDown={(e) => { if (e.key === "Enter" && p.id != null) goTo(`/admin/providers/${p.id}`); }}
+                          onClick={() => p.id != null && goTo(`/admin/providers/${p.id}`)}
+                          sx={{ pt: i ? 1.25 : 0, cursor: p.id != null ? "pointer" : "default" }}
+                        >
                           <Avatar sx={{ width: 36, height: 36, fontSize: 14, bgcolor: alpha(CHART_COLORS[i % CHART_COLORS.length], 0.15), color: CHART_COLORS[i % CHART_COLORS.length], fontWeight: 700 }}>{p.name?.[0]?.toUpperCase() || "P"}</Avatar>
                           <Box sx={{ flex: 1, minWidth: 0 }}>
                             <Typography variant="body2" noWrap fontWeight={700} color={COLORS.ink}>{p.name}</Typography>
