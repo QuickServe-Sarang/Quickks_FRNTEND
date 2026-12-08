@@ -1,41 +1,785 @@
-.provider-form-container {
-  max-width: 600px;
-  background: white;
-  margin: auto;
-  padding: 30px;
-  border-radius: 12px;
-  box-shadow: 0px 2px 8px rgba(0,0,0,0.1);
+
+/* =========================================================
+   QUICKKS - PREMIUM PROVIDER ONBOARDING
+   Theme: Navy Blue + Teal
+   File: ProviderForm.css
+========================================================= */
+
+:root {
+  --pf-primary: #173b57;
+  --pf-primary-dark: #102c43;
+  --pf-secondary: #168f88;
+  --pf-secondary-light: #e8f6f4;
+  --pf-accent: #27b6a5;
+
+  --pf-bg: #f3f7fb;
+  --pf-white: #ffffff;
+  --pf-text: #1c2d3d;
+  --pf-muted: #718096;
+  --pf-border: #dce5ed;
+
+  --pf-success: #16865c;
+  --pf-danger: #dc4545;
+
+  --pf-radius: 16px;
+  --pf-shadow: 0 12px 40px rgba(20, 48, 72, 0.09);
+  --pf-transition: all 0.25s ease;
 }
 
-.provider-form {
+/* ================= ROOT ================= */
+
+.pf-root {
+  min-height: 100vh;
+  padding: 48px 16px;
+  background:
+    radial-gradient(circle at 5% 5%, rgba(39, 182, 165, 0.10), transparent 28%),
+    radial-gradient(circle at 95% 90%, rgba(23, 59, 87, 0.08), transparent 30%),
+    var(--pf-bg);
+  color: var(--pf-text);
+  font-family: "Inter", "Segoe UI", sans-serif;
+}
+
+.pf-root * {
+  box-sizing: border-box;
+}
+
+.pf-center-screen {
   display: flex;
-  flex-direction: column;
+  justify-content: center;
+  align-items: center;
 }
 
-.provider-form label {
-  margin-top: 12px;
+/* ================= MAIN CONTAINER ================= */
+
+.pf-shell {
+  width: 100%;
+  max-width: 1050px;
+  margin: 0 auto;
+  padding: 38px;
+  background: var(--pf-white);
+  border: 1px solid rgba(220, 229, 237, 0.85);
+  border-radius: 24px;
+  box-shadow: var(--pf-shadow);
+  overflow: hidden;
+}
+
+/* ================= HEADER ================= */
+
+.pf-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--pf-border);
+}
+
+.pf-header__badge {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 26px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, var(--pf-primary), var(--pf-secondary));
+  box-shadow: 0 8px 20px rgba(22, 143, 136, 0.22);
+}
+
+.pf-title {
+  color: var(--pf-primary-dark);
+  font-size: 29px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.8px !important;
+  line-height: 1.3 !important;
+}
+
+.pf-subtitle {
+  margin-top: 6px !important;
+  color: var(--pf-muted);
+  font-size: 14px !important;
+  line-height: 1.6 !important;
+}
+
+/* ================= PROGRESS ================= */
+
+.pf-progress {
+  margin: 30px 0;
+}
+
+.pf-progress__meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 11px;
+  color: var(--pf-muted);
+  font-size: 13px;
   font-weight: 600;
 }
 
-.provider-form input,
-.provider-form textarea {
-  padding: 10px;
-  border-radius: 8px;
-  border: 1px solid #ccc;
-  margin-top: 5px;
+.pf-progress__meta strong {
+  color: var(--pf-secondary);
+  font-size: 15px;
+  font-weight: 800;
 }
 
-.submit-btn {
-  margin-top: 20px;
-  padding: 12px;
-  background: #ff6b00;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  font-size: 16px;
+.pf-progress__bar {
+  height: 9px !important;
+  border-radius: 20px;
+  background-color: #e8eef3 !important;
+  overflow: hidden;
+}
+
+.pf-progress__bar .MuiLinearProgress-bar {
+  border-radius: 20px;
+  background: linear-gradient(90deg, var(--pf-primary), var(--pf-accent)) !important;
+  transition: transform 0.5s ease;
+}
+
+/* ================= STEPPER ================= */
+
+.pf-stepper {
+  margin: 35px 0 38px !important;
+}
+
+.pf-stepper .MuiStepLabel-label {
+  color: #8997a6 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  margin-top: 9px !important;
+}
+
+.pf-stepper .MuiStepLabel-label.Mui-active {
+  color: var(--pf-primary) !important;
+  font-weight: 800 !important;
+}
+
+.pf-stepper .MuiStepLabel-label.Mui-completed {
+  color: var(--pf-secondary) !important;
+  font-weight: 700 !important;
+}
+
+.pf-stepper .MuiStepIcon-root {
+  color: #e4ebf1 !important;
+  font-size: 31px !important;
+  transition: var(--pf-transition);
+}
+
+.pf-stepper .MuiStepIcon-root.Mui-active {
+  color: var(--pf-primary) !important;
+}
+
+.pf-stepper .MuiStepIcon-root.Mui-completed {
+  color: var(--pf-secondary) !important;
+}
+
+.pf-stepper .MuiStepConnector-line {
+  border-color: #dce5ed !important;
+  border-top-width: 2px !important;
+}
+
+.pf-step--clickable {
   cursor: pointer;
 }
 
-.submit-btn:hover {
-  background: #e66000;
+/* ================= CONTENT ================= */
+
+.pf-content {
+  min-height: 350px;
+  padding: 30px;
+  background: #fbfdff;
+  border: 1px solid #e7eef4;
+  border-radius: 18px;
+}
+
+/* ================= SECTION HEADINGS ================= */
+
+.pf-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-bottom: 10px;
+}
+
+.pf-section-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--pf-primary) !important;
+  font-size: 21px !important;
+  font-weight: 800 !important;
+}
+
+.pf-section-icon {
+  width: 39px;
+  height: 39px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pf-secondary);
+  background: var(--pf-secondary-light);
+  border-radius: 11px;
+  font-size: 16px;
+}
+
+.pf-section-desc {
+  margin: 10px 0 27px !important;
+  color: var(--pf-muted);
+  font-size: 13px !important;
+  line-height: 1.7 !important;
+}
+
+/* ================= MATERIAL UI INPUTS ================= */
+
+.pf-root .MuiFormControl-root {
+  width: 100%;
+}
+
+.pf-root .MuiOutlinedInput-root {
+  min-height: 54px;
+  border-radius: 11px;
+  background: #ffffff;
+  transition: var(--pf-transition);
+}
+
+.pf-root .MuiOutlinedInput-notchedOutline {
+  border-color: #dce5ed;
+  transition: var(--pf-transition);
+}
+
+.pf-root .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
+  border-color: #9aabbc;
+}
+
+.pf-root .MuiOutlinedInput-root.Mui-focused {
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(22, 143, 136, 0.09);
+}
+
+.pf-root .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+  border-color: var(--pf-secondary) !important;
+  border-width: 1.5px !important;
+}
+
+.pf-root .MuiInputLabel-root {
+  color: #66788a;
+  font-weight: 500;
+}
+
+.pf-root .MuiInputLabel-root.Mui-focused {
+  color: var(--pf-secondary) !important;
+}
+
+.pf-root .MuiInputBase-input {
+  color: var(--pf-text);
+  font-size: 14px;
+}
+
+.pf-root .MuiInputBase-input::placeholder {
+  color: #a0adba;
+  opacity: 1;
+}
+
+.pf-root .MuiInputAdornment-root {
+  color: var(--pf-secondary);
+}
+
+.pf-root .MuiFormHelperText-root {
+  margin-left: 3px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--pf-muted);
+}
+
+.pf-root .Mui-disabled {
+  background: #f0f4f7 !important;
+}
+
+/* ================= BUTTONS ================= */
+
+.pf-btn {
+  min-height: 46px !important;
+  padding: 10px 22px !important;
+  border-radius: 10px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  text-transform: none !important;
+  letter-spacing: 0.2px !important;
+  transition: var(--pf-transition) !important;
+}
+
+.pf-btn--primary {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, var(--pf-primary), #245875) !important;
+  box-shadow: 0 5px 14px rgba(23, 59, 87, 0.17) !important;
+}
+
+.pf-btn--primary:hover {
+  background: linear-gradient(135deg, #102c43, var(--pf-secondary)) !important;
+  box-shadow: 0 8px 20px rgba(23, 59, 87, 0.22) !important;
+  transform: translateY(-2px);
+}
+
+.pf-btn--success {
+  color: white !important;
+  background: linear-gradient(135deg, #13865e, #20aa83) !important;
+  box-shadow: 0 5px 15px rgba(19, 134, 94, 0.2) !important;
+}
+
+.pf-btn--success:hover {
+  background: linear-gradient(135deg, #08734e, #168e6c) !important;
+  transform: translateY(-2px);
+}
+
+.pf-btn--ghost {
+  color: var(--pf-primary) !important;
+  background: #ffffff !important;
+  border: 1px solid #cdd9e3 !important;
+}
+
+.pf-btn--ghost:hover {
+  color: var(--pf-secondary) !important;
+  background: var(--pf-secondary-light) !important;
+  border-color: var(--pf-secondary) !important;
+}
+
+.pf-btn--small {
+  min-height: 39px !important;
+  padding: 7px 16px !important;
+}
+
+/* ================= FORM ACTIONS ================= */
+
+.pf-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-top: 30px;
+  padding-top: 24px;
+  border-top: 1px solid var(--pf-border);
+}
+
+/* ================= SKILLS & CERTIFICATES ================= */
+
+.pf-chip-block {
+  padding: 20px;
+  margin-top: 8px;
+  background: #ffffff;
+  border: 1px solid var(--pf-border);
+  border-radius: 13px;
+}
+
+.pf-block-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px !important;
+  color: var(--pf-primary) !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+}
+
+.pf-block-title--lg {
+  justify-content: flex-start;
+  gap: 10px;
+  margin: 22px 0 !important;
+  font-size: 16px !important;
+}
+
+.pf-block-title--lg svg {
+  color: var(--pf-secondary);
+}
+
+.pf-add-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pf-add-row .MuiTextField-root {
+  flex: 1;
+}
+
+.pf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 15px;
+}
+
+.pf-chips .MuiChip-root {
+  min-height: 30px;
+  color: var(--pf-primary);
+  background: #edf6f7;
+  border-color: #c9e5e2;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+.pf-chips .MuiChip-deleteIcon {
+  color: var(--pf-secondary);
+}
+
+.pf-chips .MuiChip-deleteIcon:hover {
+  color: var(--pf-danger);
+}
+
+.pf-chips--tight {
+  margin: 0;
+}
+
+.pf-empty {
+  color: #99a5b2 !important;
+  font-style: italic;
+}
+
+/* ================= MAP ================= */
+
+.pf-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 8px 0 18px;
+}
+
+.pf-location-pill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  color: var(--pf-primary);
+  background: #edf8f6;
+  border: 1px solid #cde9e3;
+  border-radius: 11px;
+  font-size: 13px;
+}
+
+.pf-location-pill__icon {
+  color: var(--pf-secondary);
+}
+
+.pf-map {
+  width: 100%;
+  min-height: 300px;
+  border: 1px solid var(--pf-border);
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow: 0 5px 18px rgba(20, 48, 72, 0.08);
+  z-index: 1;
+}
+
+.pf-map .leaflet-container {
+  width: 100%;
+  height: 100%;
+  min-height: 300px;
+  font-family: inherit;
+}
+
+.pf-map-hint {
+  display: block;
+  margin-top: 12px !important;
+  color: var(--pf-muted);
+  font-size: 12px !important;
+}
+
+/* ================= REVIEW CARD ================= */
+
+.pf-review-card {
+  padding: 25px;
+  margin-top: 22px;
+  background: #ffffff;
+  border: 1px solid var(--pf-border);
+  border-radius: 15px;
+}
+
+.pf-review-heading {
+  margin: 10px 0 20px !important;
+  color: var(--pf-primary) !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+}
+
+.pf-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.pf-review-grid--single {
+  grid-template-columns: 1fr;
+}
+
+.pf-review-item {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px;
+  background: #f7fafc;
+  border: 1px solid #e8eef3;
+  border-radius: 10px;
+}
+
+.pf-review-item--wide {
+  margin: 15px 0;
+}
+
+.pf-review-label {
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+
+.pf-review-value {
+  color: var(--pf-primary);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pf-review-value--text {
+  line-height: 1.7;
+  font-weight: 400;
+}
+
+.pf-divider {
+  margin: 23px 0 !important;
+  border-color: var(--pf-border) !important;
+}
+
+/* ================= ALERTS ================= */
+
+.pf-alert {
+  margin: 20px 0 !important;
+  border-radius: 11px !important;
+}
+
+.pf-root .MuiAlert-message {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* ================= STATUS SCREENS ================= */
+
+.pf-status-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 17px;
+  padding: 40px 30px;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid var(--pf-border);
+  border-radius: 20px;
+  box-shadow: var(--pf-shadow);
+}
+
+.pf-status-title {
+  color: var(--pf-primary) !important;
+  font-weight: 800 !important;
+}
+
+.pf-status-text {
+  color: var(--pf-muted);
+  line-height: 1.7 !important;
+}
+
+.pf-status-bar {
+  width: 100%;
+  border-radius: 10px;
+}
+
+.pf-denied-avatar {
+  width: 75px !important;
+  height: 75px !important;
+  color: #c53d3d !important;
+  background: #fff0f0 !important;
+}
+
+.pf-status-card--denied {
+  max-width: 480px;
+  margin: auto;
+}
+
+/* ================= FOOTER ================= */
+
+.pf-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 28px 0 0;
+  padding-top: 20px;
+  color: #8795a4;
+  border-top: 1px solid var(--pf-border);
+  font-size: 12px;
+  text-align: center;
+}
+
+.pf-footer svg {
+  color: var(--pf-secondary);
+}
+
+/* ================= ANIMATIONS ================= */
+
+.pf-root .MuiStepIcon-root {
+  transition: all 0.3s ease;
+}
+
+.pf-root .MuiButton-root:active {
+  transform: scale(0.98);
+}
+
+.spinning {
+  animation: pf-spin 1s linear infinite;
+}
+
+@keyframes pf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ================= TABLET ================= */
+
+@media (max-width: 900px) {
+  .pf-shell {
+    padding: 28px;
+  }
+
+  .pf-content {
+    padding: 24px;
+  }
+}
+
+/* ================= MOBILE ================= */
+
+@media (max-width: 600px) {
+  .pf-root {
+    padding: 18px 10px;
+  }
+
+  .pf-shell {
+    padding: 19px 14px;
+    border-radius: 17px;
+  }
+
+  .pf-header {
+    gap: 13px;
+    align-items: flex-start;
+  }
+
+  .pf-header__badge {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    font-size: 20px;
+    border-radius: 13px;
+  }
+
+  .pf-title {
+    font-size: 21px !important;
+  }
+
+  .pf-subtitle {
+    font-size: 12px !important;
+  }
+
+  .pf-progress {
+    margin: 23px 0;
+  }
+
+  .pf-stepper {
+    margin: 25px 0 !important;
+  }
+
+  .pf-stepper .MuiStepIcon-root {
+    font-size: 26px !important;
+  }
+
+  .pf-stepper .MuiStepLabel-label {
+    font-size: 10px !important;
+  }
+
+  .pf-content {
+    min-height: 300px;
+    padding: 17px 12px;
+    border-radius: 13px;
+  }
+
+  .pf-section-title {
+    font-size: 18px !important;
+  }
+
+  .pf-section-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .pf-section-desc {
+    margin-bottom: 20px !important;
+  }
+
+  .pf-add-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pf-add-row .MuiButton-root {
+    width: 100%;
+  }
+
+  .pf-map-actions {
+    flex-direction: column;
+  }
+
+  .pf-map-actions .MuiButton-root {
+    width: 100%;
+  }
+
+  .pf-review-card {
+    padding: 15px;
+  }
+
+  .pf-review-grid {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+  .pf-actions {
+    gap: 10px;
+  }
+
+  .pf-actions .pf-btn {
+    flex: 1;
+    padding: 9px 10px !important;
+    font-size: 12px !important;
+  }
+
+  .pf-footer {
+    font-size: 10px;
+    line-height: 1.5;
+  }
+}
+
+/* ================= ACCESSIBILITY ================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-root *,
+  .pf-root *::before,
+  .pf-root *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
