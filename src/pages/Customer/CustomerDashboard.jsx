@@ -68,7 +68,7 @@ import {
 
 import { useAuth } from "../../contexts/AuthContext";
 import api from "../../api/api";
-import logo from "../../assets/logo.png";
+import logo from "../../assets/quickks-logo.png";
 
 const BookingForm = lazy(() => import("../../components/BookingForm"));
 const RatingModal = lazy(() => import("../../components/rating/RatingModal"));
