@@ -1,5 +1,5 @@
-// src/components/LoadingSpinner.jsx
-import React, { useState, useEffect, useMemo } from "react";
+
+import React, { useState, useEffect } from "react";
 import PropTypes from "prop-types";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -34,32 +34,7 @@ const COLORS = {
   gray: "#9ca3af"
 };
 
-/**
- * LoadingSpinner Component
- * 
- * A versatile loading spinner with multiple variants, sizes, and animations.
- * Perfect for loading states, form submissions, data fetching, and page transitions.
- * 
- * @param {Object} props - Component props
- * @param {string} props.variant - Spinner variant (circle, dots, pulse, wave, cube, skeleton)
- * @param {string} props.size - Size of spinner (xs, sm, md, lg, xl)
- * @param {string} props.color - Color of spinner (primary, secondary, danger, etc.)
- * @param {string} props.text - Loading text to display
- * @param {boolean} props.fullScreen - Display as fullscreen overlay
- * @param {boolean} props.inline - Display inline without container
- * @param {string} props.className - Custom CSS class
- * @param {Object} props.style - Custom inline styles
- * @param {number} props.speed - Animation speed in ms
- * @param {boolean} props.showText - Show loading text
- * @param {string} props.textPosition - Text position (bottom, right, top, left)
- * @param {boolean} props.overlay - Show semi-transparent overlay
- * @param {number} props.opacity - Overlay opacity (0-1)
- * @param {Function} props.onComplete - Callback when animation completes
- * @param {string} props.theme - Theme (light, dark)
- * @param {boolean} props.centered - Center the spinner
- * @param {string} props.ariaLabel - Accessibility label
- */
-
+// LoadingSpinner Component
 const LoadingSpinner = ({
   variant = SPINNER_VARIANTS.circle,
   size = "md",
@@ -80,10 +55,11 @@ const LoadingSpinner = ({
   ariaLabel = "Loading",
   backdropBlur = false
 }) => {
-  const [visible, setVisible] = useState(true);
+  const [visible] = useState(true);
+
   const sizeConfig = SIZES[size] || SIZES.md;
   const colorValue = COLORS[color] || color;
-  
+
   // Handle animation completion
   useEffect(() => {
     if (onComplete) {
@@ -111,7 +87,13 @@ const LoadingSpinner = ({
 
   // Dots Spinner
   const renderDotsSpinner = () => (
-    <div className="dots-spinner" style={{ display: "flex", gap: 8 }}>
+    <div
+      className="dots-spinner"
+      style={{
+        display: "flex",
+        gap: 8
+      }}
+    >
       {[0, 1, 2].map((index) => (
         <motion.div
           key={index}
@@ -160,7 +142,15 @@ const LoadingSpinner = ({
 
   // Wave Spinner
   const renderWaveSpinner = () => (
-    <div className="wave-spinner" style={{ display: "flex", gap: 4, alignItems: "center", height: sizeConfig.spinner }}>
+    <div
+      className="wave-spinner"
+      style={{
+        display: "flex",
+        gap: 4,
+        alignItems: "center",
+        height: sizeConfig.spinner
+      }}
+    >
       {[0, 1, 2, 3, 4].map((index) => (
         <motion.div
           key={index}
@@ -207,7 +197,12 @@ const LoadingSpinner = ({
 
   // Skeleton Spinner
   const renderSkeletonSpinner = () => (
-    <div className="skeleton-spinner" style={{ width: sizeConfig.spinner * 2 }}>
+    <div
+      className="skeleton-spinner"
+      style={{
+        width: sizeConfig.spinner * 2
+      }}
+    >
       <motion.div
         className="skeleton-line"
         style={{
@@ -224,6 +219,7 @@ const LoadingSpinner = ({
           repeat: Infinity
         }}
       />
+
       <motion.div
         className="skeleton-line"
         style={{
@@ -249,14 +245,19 @@ const LoadingSpinner = ({
     switch (variant) {
       case SPINNER_VARIANTS.dots:
         return renderDotsSpinner();
+
       case SPINNER_VARIANTS.pulse:
         return renderPulseSpinner();
+
       case SPINNER_VARIANTS.wave:
         return renderWaveSpinner();
+
       case SPINNER_VARIANTS.cube:
         return renderCubeSpinner();
+
       case SPINNER_VARIANTS.skeleton:
         return renderSkeletonSpinner();
+
       default:
         return renderCircleSpinner();
     }
@@ -266,13 +267,28 @@ const LoadingSpinner = ({
   const getTextPositionStyles = () => {
     switch (textPosition) {
       case "right":
-        return { flexDirection: "row", gap: 12 };
+        return {
+          flexDirection: "row",
+          gap: 12
+        };
+
       case "top":
-        return { flexDirection: "column-reverse", gap: 8 };
+        return {
+          flexDirection: "column-reverse",
+          gap: 8
+        };
+
       case "left":
-        return { flexDirection: "row-reverse", gap: 12 };
+        return {
+          flexDirection: "row-reverse",
+          gap: 12
+        };
+
       default:
-        return { flexDirection: "column", gap: 12 };
+        return {
+          flexDirection: "column",
+          gap: 12
+        };
     }
   };
 
@@ -310,7 +326,9 @@ const LoadingSpinner = ({
               left: 0,
               right: 0,
               bottom: 0,
-              backgroundColor: overlay ? `rgba(0, 0, 0, ${opacity})` : "transparent",
+              backgroundColor: overlay
+                ? `rgba(0, 0, 0, ${opacity})`
+                : "transparent",
               backdropFilter: backdropBlur ? "blur(4px)" : "none",
               display: "flex",
               alignItems: "center",
@@ -320,7 +338,9 @@ const LoadingSpinner = ({
           >
             <div style={containerStyles}>
               {renderSpinner()}
-              {showText && text && <p style={textStyles}>{text}</p>}
+              {showText && text && (
+                <p style={textStyles}>{text}</p>
+              )}
             </div>
           </motion.div>
         )}
@@ -337,7 +357,10 @@ const LoadingSpinner = ({
       aria-live="polite"
     >
       {renderSpinner()}
-      {showText && text && <p style={textStyles}>{text}</p>}
+
+      {showText && text && (
+        <p style={textStyles}>{text}</p>
+      )}
     </div>
   );
 };
@@ -357,7 +380,12 @@ LoadingSpinner.propTypes = {
   style: PropTypes.object,
   speed: PropTypes.number,
   showText: PropTypes.bool,
-  textPosition: PropTypes.oneOf(["bottom", "right", "top", "left"]),
+  textPosition: PropTypes.oneOf([
+    "bottom",
+    "right",
+    "top",
+    "left"
+  ]),
   overlay: PropTypes.bool,
   opacity: PropTypes.number,
   onComplete: PropTypes.func,
@@ -367,83 +395,76 @@ LoadingSpinner.propTypes = {
   backdropBlur: PropTypes.bool
 };
 
-// Default props
-LoadingSpinner.defaultProps = {
-  variant: "circle",
-  size: "md",
-  color: "primary",
-  text: "Loading...",
-  fullScreen: false,
-  inline: false,
-  className: "",
-  style: {},
-  speed: 1000,
-  showText: true,
-  textPosition: "bottom",
-  overlay: false,
-  opacity: 0.8,
-  onComplete: null,
-  theme: "light",
-  centered: true,
-  ariaLabel: "Loading",
-  backdropBlur: false
-};
-
-// Add CSS animations
-const styles = document.createElement("style");
-styles.textContent = `
-  @keyframes spin {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  
-  @keyframes pulse {
-    0%, 100% {
-      transform: scale(1);
-      opacity: 0.6;
-    }
-    50% {
-      transform: scale(1.1);
-      opacity: 1;
-    }
-  }
-  
-  @keyframes wave {
-    0%, 100% {
-      transform: scaleY(1);
-    }
-    50% {
-      transform: scaleY(0.5);
-    }
-  }
-  
-  .loading-spinner,
-  .loading-spinner-fullscreen {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-  }
-  
-  /* Reduced motion support */
-  @media (prefers-reduced-motion: reduce) {
-    .circle-spinner,
-    .dot,
-    .pulse-spinner,
-    .wave-spinner div,
-    .cube-spinner,
-    .skeleton-line {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-    }
-  }
-`;
-document.head.appendChild(styles);
-
-// Export with React.memo for performance
+// Export with React.memo
 export default React.memo(LoadingSpinner);
 
-// Also export as named export
-export { LoadingSpinner, SPINNER_VARIANTS, SIZES, COLORS };
+// Named exports
+export {
+  LoadingSpinner,
+  SPINNER_VARIANTS,
+  SIZES,
+  COLORS
+};
+
+// CSS animations
+if (typeof document !== "undefined") {
+  const styleId = "quickks-loading-spinner-styles";
+
+  if (!document.getElementById(styleId)) {
+    const styles = document.createElement("style");
+
+    styles.id = styleId;
+
+    styles.textContent = `
+      @keyframes spin {
+        from {
+          transform: rotate(0deg);
+        }
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes pulse {
+        0%, 100% {
+          transform: scale(1);
+          opacity: 0.6;
+        }
+        50% {
+          transform: scale(1.1);
+          opacity: 1;
+        }
+      }
+
+      @keyframes wave {
+        0%, 100% {
+          transform: scaleY(1);
+        }
+        50% {
+          transform: scaleY(0.5);
+        }
+      }
+
+      .loading-spinner,
+      .loading-spinner-fullscreen {
+        font-family: -apple-system, BlinkMacSystemFont,
+          'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .circle-spinner,
+        .dot,
+        .pulse-spinner,
+        .wave-spinner div,
+        .cube-spinner,
+        .skeleton-line {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    `;
+
+    document.head.appendChild(styles);
+  }
+}

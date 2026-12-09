@@ -1,0 +1,12 @@
+
+{
+  "name": "Quickks",
+  "short_name": "Quickks",
+  "description": "Quickks Home Services",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#14283F",
+  "icons": []
+}
