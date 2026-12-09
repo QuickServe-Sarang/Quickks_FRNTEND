@@ -26,6 +26,14 @@ const REDIRECT_MS = 2500;
 const PASSWORD_MIN = 8;
 const PASSWORD_MAX_BYTES = 72;
 
+// Highlights box shown on the left side (desktop)
+const HIGHLIGHTS = [
+  { v: "Pune", l: "City" },
+  { v: "New", l: "Customers" },
+  { v: "New", l: "Providers" },
+  { v: "4.5★", l: "Rating" },
+];
+
 const C = {
   header: "#131921", text: "#0F1111", muted: "#565959", link: "#0066c0", linkHover: "#C7511F",
   yellow: "#FFD814", yellowHover: "#F7CA00", yellowBorder: "#FCD200", orange: "#FF9900",
@@ -36,8 +44,16 @@ const NAME_RE = /^[A-Za-z][A-Za-z\s.'\-]{1,49}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RE = /^[6-9]\d{9}$/;
 const normalizeName = (s) => s.replace(/\s+/g, " ").trim();
-const maskEmail = (e) => { const [user = "", domain = ""] = e.split("@"); return `${user.slice(0, 1)}${"•".repeat(Math.max(user.length - 1, 2))}@${domain}`; };
-const cleanPhone = (raw) => { let d = raw.replace(/\D/g, ""); if (d.length > 10 && d.startsWith("91")) d = d.slice(2); if (d.length > 10 && d.startsWith("0")) d = d.slice(1); return d.slice(0, 10); };
+const maskEmail = (e) => {
+  const [user = "", domain = ""] = e.split("@");
+  return `${user.slice(0, 1)}${"•".repeat(Math.max(user.length - 1, 2))}@${domain}`;
+};
+const cleanPhone = (raw) => {
+  let d = raw.replace(/\D/g, "");
+  if (d.length > 10 && d.startsWith("91")) d = d.slice(2);
+  if (d.length > 10 && d.startsWith("0")) d = d.slice(1);
+  return d.slice(0, 10);
+};
 const TYPO_DOMAINS = { "gmial.com": "gmail.com", "gmai.com": "gmail.com", "gamil.com": "gmail.com", "yahooo.com": "yahoo.com", "hotmial.com": "hotmail.com", "outlok.com": "outlook.com" };
 const passwordRules = (pw) => [
   { id: "len", label: `At least ${PASSWORD_MIN} chars`, ok: pw.length >= PASSWORD_MIN },
@@ -98,7 +114,11 @@ const validateDetails = (f, accepted) => {
 const SERVER_FIELD_MAP = { fullName: "name", name: "name", email: "email", phoneNumber: "phone", phone: "phone", password: "password", role: "role", otp: "otp", acceptTerms: "terms" };
 const mapServerFields = (errors) => {
   if (!errors || typeof errors !== "object" || Array.isArray(errors)) return {};
-  return Object.fromEntries(Object.entries(errors).filter(([k]) => SERVER_FIELD_MAP[k]).map(([k, v]) => [SERVER_FIELD_MAP[k], Array.isArray(v) ? v.join(", ") : String(v)]));
+  return Object.fromEntries(
+    Object.entries(errors)
+      .filter(([k]) => SERVER_FIELD_MAP[k])
+      .map(([k, v]) => [SERVER_FIELD_MAP[k], Array.isArray(v) ? v.join(", ") : String(v)])
+  );
 };
 const explain = (err, fallback) => {
   const status = err?.response?.status || 0;
@@ -218,7 +238,10 @@ function RegisterPage() {
     const err = visibleError(field);
     return { error: Boolean(err), helperText: err || undefined, onBlur: () => setTouched((p) => ({ ...p, [field]: true })) };
   };
-  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; clearTimeout(redirectTimerRef.current); }; }, []);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; clearTimeout(redirectTimerRef.current); };
+  }, []);
   useEffect(() => {
     if (isAuthenticated) {
       const role = String(user?.role || "CUSTOMER").toUpperCase().replace(/^ROLE_/, "");
@@ -281,7 +304,15 @@ function RegisterPage() {
     setIsLoading(true);
     setMessage(null);
     try {
-      const payload = { fullName: name, email, phoneNumber: form.phone, password: form.password, otp, role: ROLES.some((r) => r.value === form.role) ? form.role : "CUSTOMER", acceptTerms: accepted };
+      const payload = {
+        fullName: name,
+        email,
+        phoneNumber: form.phone,
+        password: form.password,
+        otp,
+        role: ROLES.some((r) => r.value === form.role) ? form.role : "CUSTOMER",
+        acceptTerms: accepted,
+      };
       await api.post(ENDPOINTS.register, payload);
       if (!mountedRef.current) return;
       setForm((p) => ({ ...p, password: "", confirm: "" }));
@@ -296,14 +327,35 @@ function RegisterPage() {
       if (otpProblem) {
         const attempts = otpAttempts + 1;
         setOtpAttempts(attempts);
-        if (attempts >= MAX_OTP_ATTEMPTS) { setStep("details"); setOtp(""); setMessage({ type: "error", text: "Too many incorrect codes. Request new code." }); }
-        else { setMessage({ type: "error", text: `Incorrect or expired code. ${MAX_OTP_ATTEMPTS - attempts} attempts left.` }); }
-      } else if (e.status === 409) { setStep("details"); setOtp(""); setMessage({ type: "error", text: e.text, action: "login" }); }
-      else if (Object.keys(e.fields).length) { setServerErrors(e.fields); setStep("details"); setOtp(""); setMessage({ type: "error", text: "Correct highlighted fields." }); }
-      else { if (e.retryAfter) setCooldown(e.retryAfter); setMessage({ type: "error", text: e.text }); }
-    } finally { busyRef.current = false; if (mountedRef.current) setIsLoading(false); }
+        if (attempts >= MAX_OTP_ATTEMPTS) {
+          setStep("details");
+          setOtp("");
+          setMessage({ type: "error", text: "Too many incorrect codes. Request new code." });
+        } else {
+          setMessage({ type: "error", text: `Incorrect or expired code. ${MAX_OTP_ATTEMPTS - attempts} attempts left.` });
+        }
+      } else if (e.status === 409) {
+        setStep("details");
+        setOtp("");
+        setMessage({ type: "error", text: e.text, action: "login" });
+      } else if (Object.keys(e.fields).length) {
+        setServerErrors(e.fields);
+        setStep("details");
+        setOtp("");
+        setMessage({ type: "error", text: "Correct highlighted fields." });
+      } else {
+        if (e.retryAfter) setCooldown(e.retryAfter);
+        setMessage({ type: "error", text: e.text });
+      }
+    } finally {
+      busyRef.current = false;
+      if (mountedRef.current) setIsLoading(false);
+    }
   }, [otp, name, email, form.phone, form.password, form.role, accepted, otpAttempts, goToLogin]);
-  useEffect(() => { if (step !== "otp" || otp.length !== OTP_LENGTH || isLoading || lastTriedRef.current === otp) return; verify(); }, [otp, step, isLoading, verify]);
+  useEffect(() => {
+    if (step !== "otp" || otp.length !== OTP_LENGTH || isLoading || lastTriedRef.current === otp) return;
+    verify();
+  }, [otp, step, isLoading, verify]);
   const handleSubmit = (e) => {
     e.preventDefault();
     if (isLoading) return;
@@ -312,11 +364,17 @@ function RegisterPage() {
     setSubmitted(true);
     if (form.hp_field) { setMessage({ type: "error", text: "Something went wrong." }); return; }
     const firstError = Object.keys(errors)[0];
-    if (firstError) { setMessage({ type: "error", text: "Fix highlighted fields." }); document.querySelector(`[name="${firstError === "terms" ? "terms" : firstError}"]`)?.focus(); return; }
+    if (firstError) {
+      setMessage({ type: "error", text: "Fix highlighted fields." });
+      document.querySelector(`[name="${firstError}"]`)?.focus();
+      return;
+    }
     requestOtp(false);
   };
   const stepIndex = step === "details" ? 0 : 1;
-  const alertAction = message?.action === "login" ? <Button color="inherit" size="small" onClick={goToLogin} sx={{ textTransform: "none", fontWeight: 700 }}>Sign in</Button> : undefined;
+  const alertAction = message?.action === "login"
+    ? <Button color="inherit" size="small" onClick={goToLogin} sx={{ textTransform: "none", fontWeight: 700 }}>Sign in</Button>
+    : undefined;
 
   return (
     <Root>
@@ -343,8 +401,8 @@ function RegisterPage() {
               <Box component="img" src={QuickksLogo} alt="Quickks" sx={{ width: 44, height: 44, borderRadius: 2 }} />
               <Typography sx={{ fontWeight: 900, fontSize: 32, fontFamily: FONT, color: C.header }}>Quickks<Box component="span" sx={{ color: C.orange }}>.</Box></Typography>
             </Box>
-            <Typography sx={{ fontSize: 34, fontWeight: 800, lineHeight: 1.1, letterSpacing: -0.8, color: "#0f172a", fontFamily: FONT, mb: 1.5 }}>Create your Quickks<br />account in 60 seconds.</Typography>
-            <Typography sx={{ fontSize: 14.5, color: "#475569", lineHeight: 1.6, mb: 3, fontFamily: FONT }}>Join 12,000+ customers and 800+ verified pros across Pune. Fixed pricing, real-time tracking, 7-day warranty.</Typography>
+            <Typography sx={{ fontSize: 34, fontWeight: 800, lineHeight: 1.1, letterSpacing: -0.8, color: "#0f172a", fontFamily: FONT, mb: 1.5 }}>Create your Quickks<br />account in 30 seconds.</Typography>
+            <Typography sx={{ fontSize: 14.5, color: "#475569", lineHeight: 1.6, mb: 3, fontFamily: FONT }}>Join new customers and new provider verified pros across Pune. adjustable payment, real-time tracking, 7-day warranty.</Typography>
             <Stack spacing={1.4}>
               {[
                 { icon: WorkspacePremium, title: "Earn as Provider", desc: "Verified pros earn ₹35k-₹80k/month" },
@@ -358,7 +416,7 @@ function RegisterPage() {
               ))}
             </Stack>
             <Box sx={{ mt: 3, p: 1.8, borderRadius: 3, bgcolor: "#0f172a", color: "#fff", display: "flex", justifyContent: "space-between" }}>
-              {[{ v: "25+", l: "Cities" }, { v: "12k+", l: "Customers" }, { v: "800+", l: "Providers" }, { v: "4.8★", l: "Rating" }].map((s) => (
+              {HIGHLIGHTS.map((s) => (
                 <Box key={s.l} sx={{ textAlign: "center" }}><Typography sx={{ fontWeight: 900, fontSize: 18, fontFamily: FONT }}>{s.v}</Typography><Typography sx={{ fontSize: 11, color: "#94a3b8", fontFamily: FONT }}>{s.l}</Typography></Box>
               ))}
             </Box>
@@ -415,7 +473,7 @@ function RegisterPage() {
                       </Box>
                       <Box>
                         <Field fullWidth required size="small" label="Password" name="password" autoComplete="new-password" type={showPassword ? "text" : "password"} value={form.password} onChange={onChange} disabled={isLoading} onKeyUp={onPasswordKey} onKeyDown={onPasswordKey} onFocus={() => setPwFocused(true)} {...fieldProps("password")} helperText={visibleError("password") || (capsOn ? "Caps Lock on" : undefined)}
-                          InputProps={{ endAdornment: <InputAdornment position="end"><IconButton size="small" edge="end" onClick={() => setShowPassword((s) => !s)}>{showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}</IconButton></InputAdornment> }} />
+                          InputProps={{ endAdornment: <InputAdornment position="end"><IconButton size="small" edge="end" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((s) => !s)}>{showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}</IconButton></InputAdornment> }} />
                         {(form.password || pwFocused) && (
                           <Box sx={{ mt: 1 }}>
                             <Box sx={{ height: 4, bgcolor: "#EDEFEF", borderRadius: 2, overflow: "hidden" }}><Box sx={{ height: "100%", width: `${strength.score}%`, bgcolor: strength.color, transition: "width .3s" }} /></Box>

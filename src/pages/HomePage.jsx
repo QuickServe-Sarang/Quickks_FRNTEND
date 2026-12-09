@@ -3,12 +3,12 @@ import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import ErrorBoundary from "../components/ErrorBoundary";
 import { Helmet } from "react-helmet-async";
-import { homeService, API_BASE_URL } from "../api/api";
+import api, { homeService, API_BASE_URL } from "../api/api";
 import { FaWhatsapp } from "react-icons/fa";
 import {
-  Zap, Wrench, Bolt, Settings, MapPin, ShieldCheck, ChevronRight, Menu, X, Star,
-  Clock, CreditCard, Search, Phone, LocateFixed, Mail, Shield, Award, Sparkles,
-  ArrowRight, ArrowUp, BadgeCheck, CalendarCheck, UserCheck, Wallet, Navigation,
+  Zap, Wrench, Droplets, MapPin, ShieldCheck, ChevronRight, Menu, X, Star,
+  Search, Phone, LocateFixed, Mail, Shield, Sparkles,
+  ArrowRight, ArrowUp, BadgeCheck, CalendarCheck, UserCheck, Navigation,
   BriefcaseBusiness, Layers, ListChecks, Info, PhoneCall
 } from "lucide-react";
 import {
@@ -29,12 +29,17 @@ const CONTACT = {
   DOMAIN: "www.quickks.in",
 };
 
+// Change if your provider sign-up route is different
+const JOIN_PRO_PATH = "/register";
+
 const FONT = '"Plus Jakarta Sans", "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif';
 const HEAD = '"Outfit", "Plus Jakarta Sans", "Segoe UI", sans-serif';
-const EXIT_KEY = "quickks_exit_shown_v82";
+const EXIT_KEY = "quickks_exit_shown_v83";
 const LOCATION_KEY = "quickks_location_v82";
-const DEFAULT_STATS = { totalCustomers: 8452, totalProviders: 1532, averageRating: 4.8, satisfactionRate: 99.9 };
 const HERO_INTERVAL = 5500;
+
+// Edge spacing for the full-width top strip + navbar (increase to move content away from the screen edge)
+const EDGE_PX = { xs: 1.5, md: 2.5 };
 
 const isDebug = env.VITE_ENABLE_DEBUG_LOGS === "true";
 const log = (...a) => { if (isDebug) console.log("[HomePage]", ...a); };
@@ -47,14 +52,6 @@ const sanitize = (str) => String(str || "").trim().slice(0, 100).replace(/[<>]/g
 // Typing-safe variant: keeps spaces while the user is still typing
 const sanitizeTyping = (str) => String(str || "").slice(0, 100).replace(/[<>]/g, "");
 const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim()) && String(email).length <= 100;
-
-const formatCount = (n) => {
-  const v = Number(n) || 0;
-  if (v <= 0) return "0+";
-  if (v >= 1000000) return `${(v / 1000000).toFixed(1).replace(/\.0$/, "")}M+`;
-  if (v >= 1000) return `${(v / 1000).toFixed(1).replace(/\.0$/, "")}K+`;
-  return `${Math.round(v)}+`;
-};
 
 const storage = {
   get(kind, key) {
@@ -151,16 +148,16 @@ const OutlineButton = styled(Button)({
 const OutlineLightButton = styled(Button)({
   background: "rgba(255,255,255,0.06)",
   color: "#fff",
-  border: "1.5px solid rgba(255,255,255,0.28)",
+  border: "2px solid rgba(255,255,255,0.85)",
   borderRadius: 12,
   textTransform: "none",
   fontWeight: 700,
   fontFamily: FONT,
   fontSize: 15,
-  padding: "9px 22px",
+  padding: "8px 22px",
   backdropFilter: "blur(6px)",
   transition: "all 0.2s ease",
-  "&:hover": { background: "rgba(255,255,255,0.14)", borderColor: C.lime },
+  "&:hover": { background: "rgba(255,255,255,0.16)", borderColor: "#fff" },
   "&:focus-visible": { outline: `2px solid ${C.lime}`, outlineOffset: 2 },
 });
 
@@ -243,12 +240,12 @@ const FloatingContactButton = styled(Fab)({
   transition: "all 0.2s ease",
 });
 
-/* Palette-only tints (forest / lime / cream) */
+/* Core services: Electrician, Appliance Repair, Plumbing, Cleaning (no unverified claims) */
 const DEFAULT_SERVICES = [
-  { id: 1, icon: <Zap size={38} color={C.forest} strokeWidth={2.1} />, title: "Electrician", description: "Fans, wiring, switchboards and emergency fixes. Verified pros in 30 min.", color: "#E6F7FA", popular: true },
-  { id: 2, icon: <Wrench size={38} color={C.forest} strokeWidth={2.1} />, title: "Appliance Repair", description: "Fridge, washing machine and home appliances. Warranty backed.", color: "#E8F0FA" },
-  { id: 3, icon: <Bolt size={38} color={C.forest} strokeWidth={2.1} />, title: "Power Backup", description: "Inverter and generator installation. 24/7 emergency support.", color: "#EDF3F8" },
-  { id: 4, icon: <Settings size={38} color={C.forest} strokeWidth={2.1} />, title: "Smart Home", description: "Smart devices, automation and premium setups. Certified experts.", color: "#E6F0F7" },
+  { id: 1, icon: <Zap size={38} color={C.forest} strokeWidth={2.1} />, title: "Electrician", description: "Fans, wiring, switchboards and electrical repairs by verified local pros.", color: "#E6F7FA" },
+  { id: 2, icon: <Wrench size={38} color={C.forest} strokeWidth={2.1} />, title: "Appliance Repair", description: "Fridge, washing machine, AC and other home appliance repairs.", color: "#E8F0FA" },
+  { id: 3, icon: <Droplets size={38} color={C.forest} strokeWidth={2.1} />, title: "Plumbing", description: "Leaks, taps, pipes and bathroom fittings, fixed properly.", color: "#EDF3F8" },
+  { id: 4, icon: <Sparkles size={38} color={C.forest} strokeWidth={2.1} />, title: "Cleaning", description: "Home and kitchen cleaning by trained local professionals.", color: "#E6F0F7" },
 ];
 
 const Footer = lazy(() => import("../components/Footer").catch(() => ({
@@ -261,7 +258,7 @@ const Footer = lazy(() => import("../components/Footer").catch(() => ({
   ),
 })));
 
-function Stars({ value = 4.8, size = 16, color = C.forest }) {
+function Stars({ value = 0, size = 16, color = C.forest }) {
   const v = Math.max(0, Math.min(5, Number(value) || 0));
   const rounded = Math.round(v);
   return (
@@ -315,11 +312,11 @@ function Headline({ title, hl, reduced, k }) {
 }
 
 /* Module-level so it is not re-mounted on every HomePage render */
-function ServiceCard({ s, fallbackRating, onBook, onDetails }) {
-  const rating = s.rating || fallbackRating;
+function ServiceCard({ s, onBook, onDetails }) {
+  const rating = Number(s.rating) || 0; // only shown when the API returns a real rating
   return (
     <Box
-      sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 365, bgcolor: "#fff", border: `1px solid ${C.line}`, borderRadius: "22px", p: 2.7, boxShadow: C.shadow, transition: "all 0.25s ease", animation: `${fadeUp} 0.45s ease-out`, "&:hover": { transform: "translateY(-5px)", boxShadow: `${C.shadowHover}, 0 0 0 4px ${C.lime}55`, borderColor: C.forest }, "&:hover .svc-icon": { transform: "rotate(-6deg) scale(1.06)" } }}
+      sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 340, bgcolor: "#fff", border: `1px solid ${C.line}`, borderRadius: "22px", p: 2.7, boxShadow: C.shadow, transition: "all 0.25s ease", animation: `${fadeUp} 0.45s ease-out`, "&:hover": { transform: "translateY(-5px)", boxShadow: `${C.shadowHover}, 0 0 0 4px ${C.lime}55`, borderColor: C.forest }, "&:hover .svc-icon": { transform: "rotate(-6deg) scale(1.06)" } }}
     >
       <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", mb: 2 }}>
         <Box className="svc-icon" sx={{ width: 68, height: 68, borderRadius: "18px", bgcolor: s.color, display: "grid", placeItems: "center", transition: "transform 0.3s ease" }}>{s.icon}</Box>
@@ -328,19 +325,21 @@ function ServiceCard({ s, fallbackRating, onBook, onDetails }) {
         )}
       </Box>
       <Typography component="h3" sx={{ fontSize: 18, fontWeight: 700, mb: 0.6, fontFamily: HEAD, color: C.text, letterSpacing: "-0.01em" }}>{s.title}</Typography>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 0.7, mb: 1.2 }}>
-        <Stars value={rating} size={14} />
-        <Typography sx={{ color: C.text, fontSize: 13, fontWeight: 700, fontFamily: FONT }}>{rating}</Typography>
-      </Box>
+      {rating > 0 && (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.7, mb: 1.2 }}>
+          <Stars value={rating} size={14} />
+          <Typography sx={{ color: C.text, fontSize: 13, fontWeight: 700, fontFamily: FONT }}>{rating}</Typography>
+        </Box>
+      )}
       <Typography sx={{ color: C.muted, fontSize: 14, lineHeight: 1.65, mb: 1.8, flex: 1, fontFamily: FONT }}>{s.description}</Typography>
       {s.price && (
         <Typography sx={{ color: C.text, fontSize: 20, fontWeight: 700, mb: 1.2, fontFamily: HEAD, lineHeight: 1.1 }}>
           <Box component="span" sx={{ fontSize: 13, color: C.muted, fontWeight: 500, fontFamily: FONT }}>Starting </Box>₹{s.price}
         </Typography>
       )}
-      <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.6, alignSelf: "flex-start", color: C.forest, bgcolor: C.limeSoft, borderRadius: 999, px: 1.3, py: 0.45, fontSize: 12, fontWeight: 700, mb: 2, fontFamily: FONT }}><Clock size={13} /> 30 min arrival • Warranty</Box>
+      <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.6, alignSelf: "flex-start", color: C.forest, bgcolor: C.limeSoft, borderRadius: 999, px: 1.3, py: 0.45, fontSize: 12, fontWeight: 700, mb: 2, fontFamily: FONT }}><ShieldCheck size={13} /> Verified Local Pros</Box>
       <Stack direction="row" spacing={1}>
-        <PrimaryButton fullWidth size="small" onClick={() => onBook(s)}>Book now</PrimaryButton>
+        <PrimaryButton fullWidth size="small" onClick={() => onBook(s)}>Book Service</PrimaryButton>
         <IconButton aria-label={`Details for ${s.title}`} onClick={() => onDetails(s)} sx={{ border: `1px solid ${C.line}`, borderRadius: "12px", width: 42, color: C.forest, "&:hover": { bgcolor: C.limeSoft, borderColor: C.forest } }}><ArrowRight size={18} /></IconButton>
       </Stack>
     </Box>
@@ -367,7 +366,6 @@ export default function HomePage() {
     return sanitize(saved);
   };
   const [location, setLocation] = useState(readSavedLocation);
-  const [widgetCity, setWidgetCity] = useState(readSavedLocation);
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [showLocationDialog, setShowLocationDialog] = useState(false);
   const [manualLocation, setManualLocation] = useState("");
@@ -377,8 +375,6 @@ export default function HomePage() {
   const [showExitIntent, setShowExitIntent] = useState(false);
   const [exitEmail, setExitEmail] = useState("");
   const [exitIntentSubmitting, setExitIntentSubmitting] = useState(false);
-  const [liveStats, setLiveStats] = useState(DEFAULT_STATS);
-  const [isLoadingStats, setIsLoadingStats] = useState(true);
   const [services, setServices] = useState(DEFAULT_SERVICES);
   const [isLoadingServices, setIsLoadingServices] = useState(true);
   const [query, setQuery] = useState("");
@@ -415,28 +411,10 @@ export default function HomePage() {
     return () => document.removeEventListener("mouseleave", onMouseLeave);
   }, [isAuthenticated]);
 
+  // Services only. The fake/placeholder platform stats are removed entirely.
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-
-    const fetchHomeStats = async () => {
-      try {
-        const data = (await homeService.getStats(signal)) || {};
-        if (signal.aborted || !mountedRef.current) return;
-        const payload = data.data || data;
-        setLiveStats({
-          totalCustomers: Number(payload.totalCustomers || payload.customers || DEFAULT_STATS.totalCustomers),
-          totalProviders: Number(payload.totalProviders || payload.providers || DEFAULT_STATS.totalProviders),
-          averageRating: Number(payload.averageRating || payload.rating || DEFAULT_STATS.averageRating),
-          satisfactionRate: Number(payload.satisfactionRate || DEFAULT_STATS.satisfactionRate),
-        });
-      } catch (err) {
-        if (err?.name === "CanceledError" || err?.code === "ERR_CANCELED" || signal.aborted) return;
-        logError("Stats fetch failed", err?.response?.status || err?.message);
-      } finally {
-        if (!signal.aborted && mountedRef.current) setIsLoadingStats(false);
-      }
-    };
 
     const fetchServices = async () => {
       try {
@@ -452,7 +430,7 @@ export default function HomePage() {
               title: sanitize(s.title || s.name || s.serviceName || fallback.title),
               description: sanitize(s.description || s.desc || fallback.description),
               color: fallback.color,
-              popular: Boolean(s.popular) || idx === 0,
+              popular: Boolean(s.popular),
               rating: s.rating || s.averageRating || null,
               price: s.startingPrice || s.price || null,
             };
@@ -466,17 +444,8 @@ export default function HomePage() {
       }
     };
 
-    fetchHomeStats();
     fetchServices();
-
-    const interval = setInterval(() => {
-      if (document.visibilityState === "visible" && mountedRef.current) fetchHomeStats();
-    }, 60000);
-
-    return () => {
-      clearInterval(interval);
-      controller.abort();
-    };
+    return () => controller.abort();
   }, []);
 
   const showMessage = useCallback((message, severity = "success") => {
@@ -490,7 +459,6 @@ export default function HomePage() {
       return false;
     }
     setLocation(clean);
-    setWidgetCity(clean);
     storage.set("local", LOCATION_KEY, clean);
     showMessage(`Location set to ${clean}`);
     return true;
@@ -573,10 +541,9 @@ export default function HomePage() {
     }
     setExitIntentSubmitting(true);
     try {
-      const { default: api } = await import("../api/api");
       await api.post("/newsletter/subscribe", { email }, { timeout: 8000 });
       if (!mountedRef.current) return;
-      showMessage("You are subscribed! ₹100 offer sent to inbox.");
+      showMessage("Thanks! We will keep you posted about our launch.");
       setShowExitIntent(false);
       setExitEmail("");
     } catch (err) {
@@ -587,23 +554,18 @@ export default function HomePage() {
     }
   }, [exitEmail, showMessage]);
 
-  /* Booking card: saves city (if changed) and jumps to the filtered services */
-  const handleFindPros = useCallback((e) => {
-    e.preventDefault();
-    const city = sanitize(widgetCity);
-    if (city && city !== location) {
-      if (!saveLocation(city)) return;
-    }
-    scrollToSection(servicesRef);
-  }, [widgetCity, location, saveLocation, scrollToSection]);
-
+  /* Dashboard shortcut for logged-in users */
   const cta = useMemo(() => {
-    if (!isAuthenticated) return { label: "Get started free", action: () => navigate("/register") };
+    if (!isAuthenticated) return { label: "Get started", action: () => navigate("/register") };
     const role = String(user?.role || "").toUpperCase().replace(/^ROLE_/, "");
     if (role === "ADMIN" || role === "SUPER_ADMIN") return { label: "Go to admin", action: () => navigate("/admin/dashboard") };
     if (role === "PROVIDER") return { label: "Provider dashboard", action: () => navigate("/provider/dashboard") };
     return { label: "My dashboard", action: () => navigate("/customer/dashboard") };
   }, [isAuthenticated, user, navigate]);
+
+  /* Primary CTAs */
+  const goBookService = useCallback(() => scrollToSection(servicesRef), [scrollToSection]);
+  const goJoinPro = useCallback(() => navigate(JOIN_PRO_PATH, { state: { role: "PROVIDER" } }), [navigate]);
 
   /* Booking: carries the chosen service + city along to the next screen */
   const bookService = useCallback((s) => {
@@ -616,39 +578,35 @@ export default function HomePage() {
   }, [isAuthenticated, user, navigate, location]);
 
   const features = useMemo(() => [
-    { icon: <ShieldCheck size={24} />, title: "Verified professionals", description: "Aadhaar verified, background checked, rated by 10k+ customers. Your safety is our priority." },
-    { icon: <Clock size={24} />, title: "Fast 30-min response", description: "Book in 1 minute. Nearby expert reaches you within 30 minutes, 24/7." },
-    { icon: <Award size={24} />, title: "Warranty + Guarantee", description: "Up to 90-day warranty, satisfaction guarantee. If not right, we fix it free." },
-    { icon: <CreditCard size={24} />, title: "Secure payments", description: "UPI, Cards, NetBanking, Wallets, COD. 256-bit SSL, up to ₹10K protection." },
+    { icon: <ShieldCheck size={24} />, title: "Verified Local Pros", description: "Professionals go through our onboarding checks before they are listed on Quickks." },
+    { icon: <ListChecks size={24} />, title: "Simple, Transparent Booking", description: "Choose a service, pick a time and review the booking details before you confirm." },
+    { icon: <PhoneCall size={24} />, title: "Real human support", description: "Reach our team by call, WhatsApp or email whenever you need help with a booking." },
+    { icon: <Sparkles size={24} />, title: "Early Access", description: "We are launching in phases. Join early and help us shape a better service." },
   ], []);
 
   const steps = useMemo(() => [
-    { icon: <CalendarCheck size={24} />, title: "Choose a service", description: "Pick what you need fixed, tell us your location. Takes 30 seconds." },
-    { icon: <UserCheck size={24} />, title: "Get matched instantly", description: "AI matches closest verified pro free right now. Track live." },
-    { icon: <Wallet size={24} />, title: "Job done, pay securely", description: "Review work, pay via secure gateway, rate experience. Warranty auto-applied." },
+    { icon: <CalendarCheck size={24} />, title: "Choose a service", description: "Pick the service you need and tell us your location." },
+    { icon: <UserCheck size={24} />, title: "Book a local pro", description: "Select a time and confirm your booking with clear details." },
+    { icon: <BadgeCheck size={24} />, title: "Get the job done", description: "Your pro completes the work and you share your feedback." },
   ], []);
 
-  const statsData = useMemo(() => {
-    const placeholder = "–";
-    return [
-      { value: "1K+", label: "Happy customers" },
-      { value: "1K+", label: "Verified experts", live: true },
-      { value: isLoadingStats ? placeholder : `${Number(liveStats.averageRating).toFixed(1)}`, label: "Average rating", stars: true },
-      { value: isLoadingStats ? placeholder : `${Number(liveStats.satisfactionRate).toFixed(0)}%`, label: "Satisfaction" },
-    ];
-  }, [liveStats, isLoadingStats]);
-
-  /* Side menu items: Services, How it works, Why Quickks, Careers, About, Contact */
+  /* Side menu items */
   const navItems = useMemo(() => [
-    { label: "Services", icon: <Layers size={19} />, hint: "Electrician, repair & more", ref: servicesRef },
+    { label: "Services", icon: <Layers size={19} />, hint: "Electrician, plumbing & more", ref: servicesRef },
     { label: "How it works", icon: <ListChecks size={19} />, hint: "Book in 3 simple steps", ref: howRef },
-    { label: "Why Quickks", icon: <ShieldCheck size={19} />, hint: "Verified, fast, warranty backed", ref: featuresRef },
+    { label: "Why Quickks", icon: <ShieldCheck size={19} />, hint: "Verified local pros", ref: featuresRef },
     { label: "Careers", icon: <BriefcaseBusiness size={19} />, hint: "Grow with our team", to: "/careers" },
     { label: "About", icon: <Info size={19} />, hint: "Know more about Quickks", to: "/about" },
     { label: "Contact", icon: <PhoneCall size={19} />, hint: "We are happy to help", to: "/contact" },
   ], []);
 
   const categories = useMemo(() => ["All", ...Array.from(new Set(services.map((s) => s.title).filter(Boolean)))], [services]);
+
+  /* Hero service chips: jump to the services section, filtered when possible */
+  const pickServiceChip = useCallback((title) => {
+    if (categories.includes(title)) setCategory(title);
+    scrollToSection(servicesRef);
+  }, [categories, scrollToSection]);
 
   const visibleServices = useMemo(() => {
     const q = sanitize(query).toLowerCase();
@@ -658,16 +616,16 @@ export default function HomePage() {
       return `${s.title} ${s.description}`.toLowerCase().includes(q);
     });
     const num = (v) => Number(v) || 0;
-    if (sortBy === "rating") return [...filtered].sort((a, b) => num(b.rating || liveStats.averageRating) - num(a.rating || liveStats.averageRating));
+    if (sortBy === "rating") return [...filtered].sort((a, b) => num(b.rating) - num(a.rating));
     if (sortBy === "price") return [...filtered].sort((a, b) => (num(a.price) || Infinity) - (num(b.price) || Infinity));
     if (sortBy === "name") return [...filtered].sort((a, b) => a.title.localeCompare(b.title));
     return filtered;
-  }, [services, query, category, sortBy, liveStats.averageRating]);
+  }, [services, query, category, sortBy]);
 
   const heroSlides = useMemo(() => [
-    { title: "Trusted home services, at your door in 30 minutes", hl: "Trusted", text: "Verified electricians, appliance repair & more. Ratings, secure pay, warranty. Support: connect@quickks.in", tag: "30-min response" },
-    { title: "Get ₹100 off your first booking today", hl: "₹100", text: "Create free account, save instantly. Verified pros, SSL secure, no surprises.", tag: "New customer offer" },
-    { title: "Power cut? Appliance down? We are on it ⚡", hl: "Power", text: "Emergency fixes from nearby experts who reach fast. Call +91 93713 65677", tag: "Emergency help" },
+    { title: "Verified local pros for your home, booked simply", hl: "Verified", text: "Electrician, appliance repair, plumbing and cleaning from local professionals, with clear and simple booking.", tag: "Verified Local Pros" },
+    { title: "Simple, transparent booking for every home job", hl: "transparent", text: "Choose a service, pick a time and see the details before you confirm. No confusion.", tag: "Simple, Transparent Booking" },
+    { title: "Skilled professional? Join Quickks early", hl: "Join Quickks", text: "Become one of our first local pros and grow your business with us during early access.", tag: "For Professionals" },
   ], []);
 
   useEffect(() => {
@@ -727,15 +685,14 @@ export default function HomePage() {
         .MuiDialog-paper { box-shadow: 0 24px 80px rgba(20,40,63,.18) !important; }
       `}</style>
       <Helmet>
-        <title>Quickks – Electrician, Appliance Repair | 30 Min Service | {CONTACT.EMAIL}</title>
-        <meta name="description" content={`Book verified electricians, appliance repair near you. 30min response, secure payment, warranty. Contact ${CONTACT.EMAIL} | ${CONTACT.PHONE_DISPLAY}`} />
+        <title>Quickks – Verified Local Pros for Home Services | Early Access</title>
+        <meta name="description" content={`Quickks is launching in early access. Book electrician, appliance repair, plumbing and cleaning from verified local pros with simple, transparent booking. Contact ${CONTACT.EMAIL}`} />
         <link rel="canonical" href="https://www.quickks.in/" />
-        <meta name="keywords" content="electrician, appliance repair, home services, Pune, Quickks, connect@quickks.in" />
-        <meta property="og:title" content="Quickks – Trusted Home Services in 30 Min" />
-        <meta property="og:description" content="Verified pros at your door, fast. Book electricians, appliance repair and more." />
+        <meta name="keywords" content="electrician, appliance repair, plumbing, cleaning, home services, Pune, Quickks, connect@quickks.in" />
+        <meta property="og:title" content="Quickks – Verified Local Pros for Home Services" />
+        <meta property="og:description" content="Launching in early access. Book electrician, appliance repair, plumbing and cleaning with simple, transparent booking." />
         <meta property="og:url" content="https://www.quickks.in/" />
         <meta property="og:type" content="website" />
-        <meta property="og:email" content={CONTACT.EMAIL} />
         <meta name="theme-color" content={C.forest} />
         <link rel="preconnect" href="https://nominatim.openstreetmap.org" />
         <script type="application/ld+json">{jsonLd}</script>
@@ -749,11 +706,11 @@ export default function HomePage() {
           <Fab size="small" aria-label="Scroll to top" onClick={() => window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" })} sx={{ position: "fixed", bottom: 96, right: 32, zIndex: 1100, bgcolor: C.lime, color: C.forest, "&:hover": { bgcolor: "#36BBA8" } }}><ArrowUp size={18} /></Fab>
         )}
 
-        {/* ───────── Announcement strip ───────── */}
+        {/* ───────── Announcement strip (full width, aligned with navbar) ───────── */}
         {!isMobile && (
           <Box sx={{ bgcolor: C.forest, color: "rgba(255,255,255,0.8)", fontSize: 13, fontFamily: FONT }}>
-            <Container maxWidth="lg" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", py: 0.9 }}>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}><Sparkles size={14} color={C.lime} /> Get ₹100 off your first booking</Box>
+            <Container maxWidth={false} disableGutters sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", py: 0.9, px: EDGE_PX }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}><Sparkles size={14} color={C.lime} /> Launching • Early Access is open</Box>
               <Box sx={{ display: "flex", alignItems: "center", gap: 3 }}>
                 <Box component="a" href={`tel:${CONTACT.PHONE_TEL}`} rel="noopener" sx={{ color: "inherit", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 0.7, "&:hover": { color: C.lime } }}><Phone size={13} /> {CONTACT.PHONE_DISPLAY}</Box>
                 <Box component="a" href={`mailto:${CONTACT.EMAIL}?subject=${encodeURIComponent("Quickks Support Enquiry")}`} sx={{ color: "inherit", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 0.7, "&:hover": { color: C.lime } }}><Mail size={13} /> {CONTACT.EMAIL}</Box>
@@ -762,27 +719,25 @@ export default function HomePage() {
           </Box>
         )}
 
-        {/* ───────── Navbar: hamburger (left) + logo + actions ───────── */}
+        {/* ───────── Navbar (full width: hamburger + logo at the far left) ───────── */}
         <Box component="header" sx={{ position: "sticky", top: 0, zIndex: 1000, bgcolor: "rgba(255,255,255,0.92)", backdropFilter: "blur(14px) saturate(160%)", borderBottom: `1px solid ${C.line}` }}>
-          <Container maxWidth="lg">
+          <Container maxWidth={false} disableGutters sx={{ px: EDGE_PX }}>
             <Box sx={{ display: "flex", flexWrap: "nowrap", alignItems: "center", gap: { xs: 1, md: 1.2 }, py: 1.2 }}>
-              {/* Hamburger – left side, visible on every screen size */}
               <IconButton
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open menu"
                 aria-haspopup="true"
                 aria-expanded={mobileMenuOpen}
-                sx={{ color: C.forest, border: `1px solid ${C.line}`, bgcolor: "#fff", borderRadius: "12px", width: 42, height: 42, transition: "all 0.2s", "&:hover": { bgcolor: C.limeSoft, borderColor: C.forest }, "&:focus-visible": { outline: `2px solid ${C.limeDeep}`, outlineOffset: 2 } }}
+                sx={{ color: C.forest, border: `1px solid ${C.line}`, bgcolor: "#fff", borderRadius: "12px", width: 42, height: 42, flexShrink: 0, transition: "all 0.2s", "&:hover": { bgcolor: C.limeSoft, borderColor: C.forest }, "&:focus-visible": { outline: `2px solid ${C.limeDeep}`, outlineOffset: 2 } }}
               >
                 <Menu size={22} />
               </IconButton>
 
               <Box component="button" type="button" onClick={() => navigate("/")} aria-label="Quickks home" sx={{ display: "flex", flexShrink: 0, alignItems: "center", gap: 1.1, background: "none", border: "none", cursor: "pointer", p: 0, "&:focus-visible": { outline: `2px solid ${C.limeDeep}`, borderRadius: "8px" } }}>
-                <Box component="img" src={QuickksLogo} alt="" sx={{ width: 34, height: 34, objectFit: "contain", bgcolor: "#fff", border: `1px solid ${C.line}`, borderRadius: "11px", p: "5px" }} />
-                <Wordmark size={22} />
+                <Box component="img" src={QuickksLogo} alt="" sx={{ width: 40, height: 40, objectFit: "contain", bgcolor: "#fff", border: `1px solid ${C.line}`, borderRadius: "11px", p: "5px" }} />
+                <Wordmark size={26} />
               </Box>
 
-              {/* Inline links right after the logo (large screens). Smaller screens use the hamburger menu. */}
               <Box component="nav" aria-label="Primary" sx={{ display: "none", "@media (min-width:1100px)": { display: "flex" }, flexWrap: "nowrap", alignItems: "center", justifyContent: "space-around", flex: 1, gap: 0, ml: 1.2, mr: 0.5, minWidth: 0 }}>
                 {navItems.map((item) => (
                   item.to
@@ -803,7 +758,8 @@ export default function HomePage() {
                   ) : (
                     <>
                       <NavLinkBtn type="button" onClick={() => navigate("/login")}>Sign in</NavLinkBtn>
-                      <PrimaryButton onClick={() => navigate("/register")} size="small" sx={{ whiteSpace: "nowrap", px: 2.2, fontSize: 14 }}>Get started</PrimaryButton>
+                      <OutlineButton size="small" onClick={goJoinPro} sx={{ whiteSpace: "nowrap", px: 2, fontSize: 14 }}>Join as a Pro</OutlineButton>
+                      <PrimaryButton onClick={goBookService} size="small" sx={{ whiteSpace: "nowrap", px: 2.2, fontSize: 14 }}>Book Service</PrimaryButton>
                     </>
                   )
                 )}
@@ -820,7 +776,6 @@ export default function HomePage() {
           SlideProps={{ onExited: handleDrawerExited }}
           PaperProps={{ sx: { width: 330, maxWidth: "88vw", bgcolor: "#fff", borderRadius: "0 28px 28px 0", boxShadow: "24px 0 60px -20px rgba(20,40,63,0.35)", display: "flex", flexDirection: "column" } }}
         >
-          {/* Brand header */}
           <Box sx={{ position: "relative", overflow: "hidden", background: `linear-gradient(135deg, ${C.forest} 0%, ${C.forest2} 100%)`, color: "#fff", px: 2.6, pt: 2.6, pb: 2.8, "&::after": { content: '""', position: "absolute", width: 170, height: 170, borderRadius: "50%", right: -60, top: -70, background: `radial-gradient(circle, ${C.lime}44, transparent 70%)`, pointerEvents: "none" } }}>
             <Box sx={{ position: "relative", zIndex: 1, display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2.2 }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1.2 }}>
@@ -831,11 +786,10 @@ export default function HomePage() {
             </Box>
             <Box sx={{ position: "relative", zIndex: 1 }}>
               <Typography sx={{ fontFamily: HEAD, fontWeight: 700, fontSize: 16 }}>{isAuthenticated ? `Hello, ${greetingName}` : "Welcome to Quickks"}</Typography>
-              <Typography sx={{ fontFamily: FONT, fontSize: 12.5, color: "rgba(255,255,255,0.72)", mt: 0.4 }}>Trusted home services in 30 minutes</Typography>
+              <Typography sx={{ fontFamily: FONT, fontSize: 12.5, color: "rgba(255,255,255,0.72)", mt: 0.4 }}>Verified local pros • Early Access</Typography>
             </Box>
           </Box>
 
-          {/* Navigation */}
           <Box component="nav" aria-label="Main" sx={{ flex: 1, overflowY: "auto", py: 1.4 }}>
             <List disablePadding>
               {navItems.map((item) => {
@@ -857,12 +811,7 @@ export default function HomePage() {
                   >
                     <Box sx={{ width: 40, height: 40, borderRadius: "12px", display: "grid", placeItems: "center", flexShrink: 0, bgcolor: active ? C.forest : C.creamDeep, color: active ? C.lime : C.forest, transition: "all 0.2s" }}>{item.icon}</Box>
                     <ListItemText
-                      primary={
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          <span>{item.label}</span>
-                          {item.badge && <Box component="span" sx={{ bgcolor: C.lime, color: C.forest, fontSize: 10.5, fontWeight: 800, px: 0.9, py: 0.2, borderRadius: 999, fontFamily: FONT, lineHeight: 1.4 }}>{item.badge}</Box>}
-                        </Box>
-                      }
+                      primary={item.label}
                       secondary={item.hint}
                       primaryTypographyProps={{ component: "div", fontWeight: 700, fontFamily: HEAD, fontSize: 15, color: C.forest }}
                       secondaryTypographyProps={{ fontFamily: FONT, fontSize: 12, color: C.muted }}
@@ -876,7 +825,6 @@ export default function HomePage() {
 
             <Divider sx={{ my: 1.6, mx: 2 }} />
 
-            {/* Quick contact */}
             <Stack spacing={0.4} sx={{ px: 1.4 }}>
               <ListItemButton component="a" href={`tel:${CONTACT.PHONE_TEL}`} rel="noopener" sx={{ borderRadius: "12px", gap: 1.4, py: 0.9, "&:hover": { bgcolor: C.limeSoft } }}>
                 <Phone size={17} color={C.forest} />
@@ -895,8 +843,9 @@ export default function HomePage() {
               <PrimaryButton fullWidth onClick={() => { setMobileMenuOpen(false); cta.action(); }}>{cta.label}</PrimaryButton>
             ) : (
               <Stack spacing={1.2}>
-                <PrimaryButton fullWidth onClick={() => { setMobileMenuOpen(false); navigate("/register"); }}>Get started free</PrimaryButton>
-                <OutlineButton fullWidth onClick={() => { setMobileMenuOpen(false); navigate("/login"); }}>Sign in</OutlineButton>
+                <PrimaryButton fullWidth onClick={() => { setMobileMenuOpen(false); goBookService(); }}>Book Service</PrimaryButton>
+                <OutlineButton fullWidth onClick={() => { setMobileMenuOpen(false); goJoinPro(); }}>Join as a Pro</OutlineButton>
+                <TextLink type="button" onClick={() => { setMobileMenuOpen(false); navigate("/login"); }} style={{ alignSelf: "center", marginTop: 4 }}>Sign in</TextLink>
               </Stack>
             )}
           </Box>
@@ -921,7 +870,7 @@ export default function HomePage() {
                 <Box aria-live="polite">
                   <Box sx={{ display: "inline-flex", alignItems: "center", gap: 1.2, bgcolor: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.16)", borderRadius: 999, px: 1.8, py: 0.7, mb: 3 }}>
                     <LiveDot reduced={prefersReducedMotion} />
-                    <Typography sx={{ fontSize: 12.5, fontWeight: 700, fontFamily: FONT, color: "#fff" }}>{liveStats.totalProviders}+ pros online • {slide.tag}</Typography>
+                    <Typography sx={{ fontSize: 12.5, fontWeight: 700, fontFamily: FONT, color: "#fff" }}>Launching • Early Access • {slide.tag}</Typography>
                   </Box>
 
                   <Box sx={{ minHeight: { lg: 120 }, maxWidth: 900 }}>
@@ -929,16 +878,23 @@ export default function HomePage() {
                   </Box>
                   <Typography key={`p-${heroIndex}`} sx={{ color: "rgba(255,255,255,0.78)", fontSize: { xs: 16, md: 18 }, lineHeight: 1.7, fontFamily: FONT, maxWidth: 760, mt: 3.5, mb: 2.5, animation: prefersReducedMotion ? "none" : `${fadeUp} 0.7s ease-out` }}>{slide.text}</Typography>
 
-                  <Typography sx={{ display: "inline-flex", alignItems: "center", gap: 1, fontFamily: FONT, fontSize: { xs: 12.5, md: 14 }, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "#8DE3ED", mb: 3.5 }}><Navigation size={16} /> Trusted Home Services, Delivered Within 30 Minutes</Typography>
+                  <Typography sx={{ display: "inline-flex", alignItems: "center", gap: 1, fontFamily: FONT, fontSize: { xs: 12.5, md: 14 }, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "#8DE3ED", mb: 3.5 }}><Navigation size={16} /> Verified Local Pros • Simple, Transparent Booking</Typography>
 
+                  {/* Primary CTAs */}
                   <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                    <AccentButton size="large" onClick={cta.action} sx={{ px: 4, py: 1.4, fontSize: 16 }}>{cta.label} <ChevronRight size={18} style={{ marginLeft: 4 }} /></AccentButton>
-                    <OutlineLightButton size="large" onClick={() => scrollToSection(servicesRef)} sx={{ px: 4, py: 1.3, fontSize: 16 }}>Browse services</OutlineLightButton>
+                    <AccentButton size="large" onClick={goBookService} sx={{ px: 4, py: 1.4, fontSize: 16 }}>Book Service <ChevronRight size={18} style={{ marginLeft: 4 }} /></AccentButton>
+                    {isAuthenticated ? (
+                      <OutlineLightButton size="large" onClick={cta.action} sx={{ px: 4, py: 1.3, fontSize: 16 }}>{cta.label}</OutlineLightButton>
+                    ) : (
+                      <OutlineLightButton size="large" onClick={goJoinPro} sx={{ px: 4, py: 1.3, fontSize: 16 }}>Join as a Pro</OutlineLightButton>
+                    )}
                   </Stack>
 
-                  <Stack direction="row" spacing={2.5} mt={4} alignItems="center" flexWrap="wrap" useFlexGap>
-                    <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.8, fontSize: 13.5, fontWeight: 600, color: "#fff" }}><Shield size={16} color={C.lime} /> Verified & Secure</Box>
-                    <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.9 }}><Stars value={4.8} size={14} color={C.lime} /><Typography sx={{ fontSize: 13.5, fontWeight: 600, color: "#fff" }}>4.8/5 (10k+ reviews)</Typography></Box>
+                  {/* Core service shortcuts */}
+                  <Stack direction="row" spacing={1} mt={3.5} flexWrap="wrap" useFlexGap role="group" aria-label="Core services">
+                    {DEFAULT_SERVICES.map((s) => (
+                      <Box key={s.id} component="button" type="button" onClick={() => pickServiceChip(s.title)} sx={{ cursor: "pointer", fontFamily: FONT, fontSize: 13.5, fontWeight: 700, color: "#fff", bgcolor: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.3)", borderRadius: 999, px: 2, py: 0.9, transition: "all 0.2s", "&:hover": { bgcolor: C.lime, color: C.forest, borderColor: C.lime }, "&:focus-visible": { outline: "2px solid #fff", outlineOffset: 2 } }}>{s.title}</Box>
+                    ))}
                   </Stack>
 
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 4 }} role="tablist" aria-label="Hero slides">
@@ -947,7 +903,6 @@ export default function HomePage() {
                     ))}
                   </Box>
                 </Box>
-
               </Box>
             </Container>
           </Box>
@@ -956,10 +911,10 @@ export default function HomePage() {
           <Container maxWidth="lg" sx={{ mt: { xs: -9, md: -11 }, position: "relative", zIndex: 2 }}>
             <Box sx={{ bgcolor: "#fff", border: `1px solid ${C.line}`, borderRadius: "22px", boxShadow: C.shadowHover, p: { xs: 2.4, md: 3 }, display: "flex", flexDirection: { xs: "column", md: "row" }, alignItems: { md: "center" }, gap: 2.4 }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1.8, flex: 1 }}>
-                <LimeBadge size={52}>{isAuthenticated ? <Typography sx={{ fontFamily: HEAD, fontWeight: 800, fontSize: 20 }}>{greetingName[0]?.toUpperCase()}</Typography> : <Shield size={24} />}</LimeBadge>
+                <LimeBadge size={52}>{isAuthenticated ? <Typography sx={{ fontFamily: HEAD, fontWeight: 800, fontSize: 20 }}>{greetingName[0]?.toUpperCase()}</Typography> : <Sparkles size={24} />}</LimeBadge>
                 <Box>
-                  <Typography component="h2" sx={{ fontSize: 19, fontWeight: 700, fontFamily: HEAD, color: C.forest }}>{isAuthenticated ? `Welcome back, ${greetingName}` : "Secure & trusted"}</Typography>
-                  <Typography sx={{ color: C.muted, fontSize: 14, fontFamily: FONT, lineHeight: 1.55 }}>{isAuthenticated ? `Pick up where you left off or book something new. Our support team is here to help.` : `Track pros, save addresses and rebook in one tap. SSL secured. Dedicated email support.`}</Typography>
+                  <Typography component="h2" sx={{ fontSize: 19, fontWeight: 700, fontFamily: HEAD, color: C.forest }}>{isAuthenticated ? `Welcome back, ${greetingName}` : "Early Access is open"}</Typography>
+                  <Typography sx={{ color: C.muted, fontSize: 14, fontFamily: FONT, lineHeight: 1.55 }}>{isAuthenticated ? "Pick up where you left off or book something new. Our support team is here to help." : "Create an account to book services and manage your bookings in one place."}</Typography>
                 </Box>
               </Box>
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1.2}>
@@ -967,21 +922,21 @@ export default function HomePage() {
                   <PrimaryButton onClick={cta.action}>{cta.label}</PrimaryButton>
                 ) : (
                   <>
-                    <PrimaryButton onClick={() => navigate("/login")}>Sign in securely</PrimaryButton>
-                    <OutlineButton onClick={() => navigate("/register")}>Create account – free</OutlineButton>
+                    <PrimaryButton onClick={() => navigate("/login")}>Sign in</PrimaryButton>
+                    <OutlineButton onClick={() => navigate("/register")}>Create account</OutlineButton>
                   </>
                 )}
               </Stack>
             </Box>
           </Container>
 
-          {/* ───────── Trust badges ───────── */}
+          {/* ───────── Trust badges (no numbers, no guarantees) ───────── */}
           <Container maxWidth="lg" sx={{ mt: 3 }}>
             <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" }, gap: 2 }}>
               {[
-                { icon: <Shield size={22} />, title: "Verified & Secure", sub: "Aadhaar checked professionals" },
-                { icon: <Clock size={22} />, title: "30-minute arrival", sub: "Nearby expert, 24/7" },
-                { icon: <BadgeCheck size={22} />, title: "4.8/5 ( 1k reviews)", sub: "Warranty on every job" },
+                { icon: <ShieldCheck size={22} />, title: "Verified Local Pros", sub: "Onboarded through our checks" },
+                { icon: <ListChecks size={22} />, title: "Simple, Transparent Booking", sub: "Clear details before you confirm" },
+                { icon: <Sparkles size={22} />, title: "Launching • Early Access", sub: "Join early and help us improve" },
               ].map((b) => (
                 <Box component="li" key={b.title} sx={{ display: "flex", alignItems: "center", gap: 1.6, bgcolor: "#fff", border: `1px solid ${C.line}`, borderRadius: "18px", p: 2 }}>
                   <LimeBadge size={46}>{b.icon}</LimeBadge>
@@ -994,32 +949,17 @@ export default function HomePage() {
             </Box>
           </Container>
 
-          {/* ───────── Stats ───────── */}
-          <Container maxWidth="lg" sx={{ mt: 3 }}>
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, 1fr)", md: "repeat(4, 1fr)" }, borderRadius: "22px", overflow: "hidden", bgcolor: C.forest, color: "#fff", position: "relative", "&::before": { content: '""', position: "absolute", top: -60, right: -40, width: 200, height: 200, borderRadius: "50%", background: `radial-gradient(circle, ${C.lime}33, transparent 70%)`, pointerEvents: "none" } }}>
-              {statsData.map((stat, i) => (
-                <Box key={stat.label} sx={{ position: "relative", textAlign: "center", py: 3.2, px: 1.5, borderLeft: { md: i === 0 ? "none" : "1px solid rgba(255,255,255,0.1)" }, borderTop: { xs: i > 1 ? "1px solid rgba(255,255,255,0.1)" : "none", md: "none" } }}>
-                  <Typography sx={{ fontSize: { xs: 28, md: 38 }, fontWeight: 800, lineHeight: 1.1, fontFamily: HEAD, letterSpacing: "-0.02em", color: stat.stars ? C.lime : "#fff" }}>{stat.value}</Typography>
-                  {stat.stars && !isLoadingStats && <Box sx={{ mt: 0.7, display: "flex", justifyContent: "center" }}><Stars value={liveStats.averageRating} size={15} color={C.lime} /></Box>}
-                  <Typography sx={{ color: "rgba(255,255,255,0.65)", fontSize: 12, mt: 1, fontFamily: FONT, fontWeight: 700, letterSpacing: 1.1, textTransform: "uppercase", display: "inline-flex", alignItems: "center", gap: 1 }}>
-                    {stat.live && <LiveDot size={8} reduced={prefersReducedMotion} />}{stat.label}
-                  </Typography>
-                </Box>
-              ))}
-            </Box>
-          </Container>
-
           {/* ───────── Services ───────── */}
           <Box ref={servicesRef} id="services" sx={{ pt: { xs: 8, md: 12 }, scrollMarginTop: 90 }}>
             <Container maxWidth="lg">
-              {sectionHeading("Services", "Popular services near you", location ? `Showing pros available in ${location}.` : "Pick a service, set your city and book in a minute.")}
+              {sectionHeading("Services", "Our core services", location ? `Booking for ${location}. Choose a service to get started.` : "Choose a service, set your city and book with clear details.")}
 
               <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, gap: 1.5, mb: 2, alignItems: { md: "center" } }}>
                 <TextField
                   size="small"
                   value={query}
                   onChange={(e) => setQuery(sanitizeTyping(e.target.value))}
-                  placeholder="Search e.g. fan repair, electrician near me"
+                  placeholder="Search e.g. fan repair, plumber, cleaning"
                   inputProps={{ maxLength: 100, "aria-label": "Search services" }}
                   InputProps={{ startAdornment: <Search size={18} color={C.muted} style={{ marginRight: 8 }} />, endAdornment: query ? <IconButton size="small" aria-label="Clear search" onClick={() => setQuery("")} edge="end"><X size={16} /></IconButton> : null }}
                   sx={{ flex: 1, ...fieldSx }}
@@ -1050,7 +990,7 @@ export default function HomePage() {
 
               {isLoadingServices ? (
                 <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" }, gap: { xs: 2, sm: 2.5, lg: 3 } }}>
-                  {[1, 2, 3, 4].map((i) => <Skeleton key={i} variant="rounded" height={360} sx={{ borderRadius: "20px" }} />)}
+                  {[1, 2, 3, 4].map((i) => <Skeleton key={i} variant="rounded" height={340} sx={{ borderRadius: "20px" }} />)}
                 </Box>
               ) : visibleServices.length === 0 ? (
                 <Box sx={{ py: 8, px: 2, textAlign: "center", bgcolor: "#fff", border: `1.5px dashed ${C.line}`, borderRadius: "22px" }}>
@@ -1062,7 +1002,7 @@ export default function HomePage() {
                 <Box role="list" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" }, gap: { xs: 2, sm: 2.5, lg: 3 } }}>
                   {visibleServices.map((s, idx) => (
                     <Box key={s.id || idx} role="listitem">
-                      <ServiceCard s={s} fallbackRating={liveStats.averageRating} onBook={bookService} onDetails={setSelectedService} />
+                      <ServiceCard s={s} onBook={bookService} onDetails={setSelectedService} />
                     </Box>
                   ))}
                 </Box>
@@ -1073,7 +1013,7 @@ export default function HomePage() {
           {/* ───────── How it works ───────── */}
           <Box ref={howRef} id="how" sx={{ pt: { xs: 8, md: 12 }, scrollMarginTop: 90 }}>
             <Container maxWidth="lg">
-              {sectionHeading("How it works", "Fixed in 3 simple steps", "From booking to warranty, everything happens in one place.")}
+              {sectionHeading("How it works", "Book in 3 simple steps", "Simple, transparent booking from start to finish.")}
               <Box component="ol" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" }, gap: 3, position: "relative" }}>
                 {!isMobile && (
                   <Box component="svg" viewBox="0 0 400 12" preserveAspectRatio="none" aria-hidden="true" sx={{ position: "absolute", top: 54, left: "17%", width: "66%", height: 10, pointerEvents: "none", "& path": { animation: prefersReducedMotion ? "none" : `${dash} 1.6s linear infinite` } }}>
@@ -1099,7 +1039,7 @@ export default function HomePage() {
             <Container maxWidth="lg">
               <Box sx={{ bgcolor: C.forest, borderRadius: "32px", px: { xs: 2.5, md: 6 }, py: { xs: 6, md: 8 }, position: "relative", overflow: "hidden", "&::before": { content: '""', position: "absolute", top: -120, right: -80, width: 360, height: 360, borderRadius: "50%", background: `radial-gradient(circle, ${C.lime}2e, transparent 70%)`, pointerEvents: "none" } }}>
                 <Box sx={{ position: "relative" }}>
-                  {sectionHeading("Why Quickks", "Why customers trust Quickks", `Secure, verified and warranty backed home services.`, true)}
+                  {sectionHeading("Why Quickks", "Built to be simple and honest", "We are in early access and focused on getting the basics right.", true)}
                   <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(4, 1fr)" }, gap: 2.2 }}>
                     {features.map((f) => (
                       <Box key={f.title} sx={{ p: 3, bgcolor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "20px", transition: "all 0.25s", "&:hover": { borderColor: C.lime, bgcolor: "rgba(255,255,255,0.1)", transform: "translateY(-4px)", boxShadow: `0 0 28px ${C.lime}33` } }}>
@@ -1119,15 +1059,19 @@ export default function HomePage() {
             <Container maxWidth="lg">
               <Box sx={{ position: "relative", overflow: "hidden", borderRadius: "32px", p: { xs: 4, md: 8 }, textAlign: "center", bgcolor: C.lime, color: C.forest, "&::before": { content: '""', position: "absolute", inset: 0, backgroundImage: `radial-gradient(${C.forest}22 1.3px, transparent 1.3px)`, backgroundSize: "22px 22px" } }}>
                 <Box sx={{ position: "relative" }}>
-                  <Typography component="h2" sx={{ fontSize: { xs: 28, md: 44 }, fontWeight: 800, mb: 1.6, fontFamily: HEAD, letterSpacing: "-0.03em" }}>Ready to get it fixed? ⚡</Typography>
+                  <Typography component="h2" sx={{ fontSize: { xs: 28, md: 44 }, fontWeight: 800, mb: 1.6, fontFamily: HEAD, letterSpacing: "-0.03em" }}>Be part of our early access</Typography>
                   <Typography sx={{ color: `${C.forest}cc`, mb: 4, fontFamily: FONT, fontSize: { xs: 15, md: 17 }, maxWidth: 560, mx: "auto", lineHeight: 1.7 }}>
                     Questions? Call <Box component="a" href={`tel:${CONTACT.PHONE_TEL}`} sx={{ color: C.forest, fontWeight: 800, textDecoration: "underline", textUnderlineOffset: 4 }}>{CONTACT.PHONE_DISPLAY}</Box> or email <Box component="a" href={`mailto:${CONTACT.EMAIL}?subject=${encodeURIComponent("Quickks Enquiry")}`} sx={{ color: C.forest, fontWeight: 800, textDecoration: "underline", textUnderlineOffset: 4 }}>{CONTACT.EMAIL}</Box>
                   </Typography>
                   <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} justifyContent="center">
-                    <PrimaryButton size="large" onClick={cta.action} sx={{ px: 5, py: 1.4, fontSize: 16 }}>{cta.label}</PrimaryButton>
-                    {!isAuthenticated && <OutlineButton size="large" onClick={() => navigate("/login")} sx={{ px: 5, py: 1.3, fontSize: 16 }}>Sign in</OutlineButton>}
+                    <PrimaryButton size="large" onClick={goBookService} sx={{ px: 5, py: 1.4, fontSize: 16 }}>Book Service</PrimaryButton>
+                    {isAuthenticated ? (
+                      <OutlineButton size="large" onClick={cta.action} sx={{ px: 5, py: 1.3, fontSize: 16 }}>{cta.label}</OutlineButton>
+                    ) : (
+                      <OutlineButton size="large" onClick={goJoinPro} sx={{ px: 5, py: 1.3, fontSize: 16 }}>Join as a Pro</OutlineButton>
+                    )}
                   </Stack>
-                  <Typography sx={{ color: `${C.forest}b3`, fontSize: 12.5, mt: 3.5, display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 1, fontFamily: FONT, fontWeight: 600 }}><Shield size={14} /> SSL secured • Verified pros • Warranty backed • <Box component="a" href={`mailto:${CONTACT.EMAIL}`} sx={{ color: "inherit", textDecoration: "underline" }}>{CONTACT.EMAIL}</Box></Typography>
+                  <Typography sx={{ color: `${C.forest}b3`, fontSize: 12.5, mt: 3.5, display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 1, fontFamily: FONT, fontWeight: 600 }}><Shield size={14} /> Verified Local Pros • Simple, Transparent Booking • Early Access</Typography>
                 </Box>
               </Box>
             </Container>
@@ -1148,13 +1092,15 @@ export default function HomePage() {
               </Box>
               <DialogTitle sx={{ fontWeight: 800, fontFamily: HEAD, color: C.forest, pb: 0.5 }}>{selectedService.title}</DialogTitle>
               <DialogContent>
-                <Box sx={{ display: "flex", alignItems: "center", gap: 0.8, mb: 1.5 }}>
-                  <Stars value={selectedService.rating || liveStats.averageRating} size={15} />
-                  <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{selectedService.rating || liveStats.averageRating}</Typography>
-                </Box>
+                {Number(selectedService.rating) > 0 && (
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.8, mb: 1.5 }}>
+                    <Stars value={selectedService.rating} size={15} />
+                    <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{selectedService.rating}</Typography>
+                  </Box>
+                )}
                 <Typography sx={{ color: C.muted, fontSize: 14.5, lineHeight: 1.7, mb: 2, fontFamily: FONT }}>{selectedService.description}</Typography>
                 <Stack spacing={1}>
-                  {["Aadhaar verified professionals", "Arrives within 30 minutes", "Up to 90-day warranty"].map((t) => (
+                  {["Verified local professionals", "Simple, transparent booking", "Support by call, WhatsApp or email"].map((t) => (
                     <Box key={t} sx={{ display: "flex", alignItems: "center", gap: 1.2, fontSize: 14, fontWeight: 600, fontFamily: FONT }}><LimeBadge size={24}><ShieldCheck size={14} /></LimeBadge> {t}</Box>
                   ))}
                   {selectedService.price && <Box sx={{ fontSize: 16, fontWeight: 700, mt: 0.5, fontFamily: HEAD }}>Starting ₹{selectedService.price}</Box>}
@@ -1162,23 +1108,23 @@ export default function HomePage() {
               </DialogContent>
               <DialogActions sx={{ p: 2.5, pt: 1 }}>
                 <SoftButton onClick={() => setSelectedService(null)}>Close</SoftButton>
-                <PrimaryButton onClick={() => { const s = selectedService; setSelectedService(null); bookService(s); }}>Book now</PrimaryButton>
+                <PrimaryButton onClick={() => { const s = selectedService; setSelectedService(null); bookService(s); }}>Book Service</PrimaryButton>
               </DialogActions>
             </>
           )}
         </Dialog>
 
-        {/* ───────── Exit intent dialog ───────── */}
+        {/* ───────── Early access updates dialog ───────── */}
         <Dialog open={showExitIntent && !isAuthenticated} onClose={() => setShowExitIntent(false)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: "24px", overflow: "hidden" } }}>
           <Box sx={{ height: 6, background: `linear-gradient(90deg, ${C.forest}, ${C.lime})` }} />
-          <DialogTitle sx={{ fontWeight: 800, fontFamily: HEAD, color: C.forest, fontSize: 22 }}>Get ₹100 off – today only! 🎉</DialogTitle>
+          <DialogTitle sx={{ fontWeight: 800, fontFamily: HEAD, color: C.forest, fontSize: 22 }}>Get launch updates</DialogTitle>
           <DialogContent>
-            <Typography sx={{ color: C.muted, fontSize: 14, mb: 2, fontFamily: FONT, lineHeight: 1.6 }}>Enter email to receive your offer. Secure and no spam. Need help? <Box component="a" href={`mailto:${CONTACT.EMAIL}`} sx={{ color: C.forest, fontWeight: 700 }}>{CONTACT.EMAIL}</Box></Typography>
+            <Typography sx={{ color: C.muted, fontSize: 14, mb: 2, fontFamily: FONT, lineHeight: 1.6 }}>We are launching soon. Leave your email and we will let you know when Quickks is live in your area. Questions? <Box component="a" href={`mailto:${CONTACT.EMAIL}`} sx={{ color: C.forest, fontWeight: 700 }}>{CONTACT.EMAIL}</Box></Typography>
             <TextField fullWidth autoFocus type="email" label="Email address" value={exitEmail} onChange={(e) => setExitEmail(sanitize(e.target.value))} inputProps={{ maxLength: 100 }} onKeyDown={(e) => { if (e.key === "Enter") handleNewsletter(); }} sx={{ mt: 0.5, ...fieldSx }} />
           </DialogContent>
           <DialogActions sx={{ p: 2.5, pt: 1 }}>
             <SoftButton onClick={() => setShowExitIntent(false)}>No thanks</SoftButton>
-            <PrimaryButton onClick={handleNewsletter} disabled={exitIntentSubmitting || !isValidEmail(exitEmail)}>{exitIntentSubmitting ? <CircularProgress size={20} sx={{ color: C.forest }} /> : "Send my offer"}</PrimaryButton>
+            <PrimaryButton onClick={handleNewsletter} disabled={exitIntentSubmitting || !isValidEmail(exitEmail)}>{exitIntentSubmitting ? <CircularProgress size={20} sx={{ color: C.forest }} /> : "Notify me"}</PrimaryButton>
           </DialogActions>
         </Dialog>
 
@@ -1187,7 +1133,7 @@ export default function HomePage() {
           <Box sx={{ height: 6, background: `linear-gradient(90deg, ${C.forest}, ${C.lime})` }} />
           <DialogTitle sx={{ fontWeight: 800, fontFamily: HEAD, color: C.forest }}>Choose location 📍</DialogTitle>
           <DialogContent>
-            <Typography sx={{ color: C.muted, fontSize: 14, mb: 2.5, fontFamily: FONT }}>We show pros & response times for your area.</Typography>
+            <Typography sx={{ color: C.muted, fontSize: 14, mb: 2.5, fontFamily: FONT }}>We show services and pros for your area.</Typography>
             <SoftButton fullWidth onClick={detectLocation} disabled={loadingLocation} startIcon={loadingLocation ? <CircularProgress size={16} sx={{ color: C.forest }} /> : <LocateFixed size={18} />} sx={{ mb: 2.5, py: 1.2 }}>
               {loadingLocation ? "Detecting…" : "Use current location"}
             </SoftButton>
