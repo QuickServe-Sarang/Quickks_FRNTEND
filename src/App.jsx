@@ -18,6 +18,7 @@ const PROVIDER_ROLES = ['PROVIDER', 'SERVICE_PROVIDER'];
 const normalizeRole = (r) => String(r || '').toUpperCase().replace(/^ROLE_/, '');
 
 const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+
 const lazyWithRetry = (factory, { retries = 2, delay = 800 } = {}) =>
   lazy(async () => {
     let lastErr;
@@ -36,17 +37,23 @@ const lazyWithRetry = (factory, { retries = 2, delay = 800 } = {}) =>
 
 const ScrollToTop = () => {
   const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [pathname]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [pathname]);
+
   return null;
 };
 
 const DashboardRedirect = () => {
   const { user, isAuthenticated, loading } = useAuth();
   const role = useMemo(() => normalizeRole(user?.role), [user?.role]);
+
   if (loading) return <LoadingSpinner fullScreen />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (ADMIN_ROLES.includes(role)) return <Navigate to="/admin/dashboard" replace />;
   if (PROVIDER_ROLES.includes(role)) return <Navigate to="/provider/dashboard" replace />;
+
   return <Navigate to="/customer/dashboard" replace />;
 };
 
@@ -58,6 +65,11 @@ const AboutPage = lazyWithRetry(() => import('./pages/AboutPage'));
 const ContactPage = lazyWithRetry(() => import('./pages/ContactPage'));
 const SupportPage = lazyWithRetry(() => import('./pages/SupportPage'));
 const NotFoundPage = lazyWithRetry(() => import('./pages/NotFoundPage'));
+
+// Terms and Privacy Pages
+const TermsPage = lazyWithRetry(() => import('./pages/TermsPage'));
+const PrivacyPage = lazyWithRetry(() => import('./pages/PrivacyPage'));
+
 const BookingForm = lazyWithRetry(() => import('./components/BookingForm'));
 const PaymentSuccess = lazyWithRetry(() => import('./pages/PaymentSuccess'));
 const PaymentFailed = lazyWithRetry(() => import('./pages/PaymentFailed'));
@@ -88,8 +100,20 @@ const AdminShell = () => (
 const Unauthorized = () => (
   <div style={{ textAlign: 'center', marginTop: 100, padding: 24 }}>
     <h2 style={{ fontWeight: 800 }}>403 - Access Denied</h2>
-    <p style={{ color: '#64748b', marginTop: 8 }}>You don't have permission to view this page</p>
-    <Link to="/" style={{ color: '#6366f1', fontWeight: 700, marginTop: 16, display: 'inline-block' }}>Go Home</Link>
+    <p style={{ color: '#64748b', marginTop: 8 }}>
+      You don't have permission to view this page
+    </p>
+    <Link
+      to="/"
+      style={{
+        color: '#6366f1',
+        fontWeight: 700,
+        marginTop: 16,
+        display: 'inline-block',
+      }}
+    >
+      Go Home
+    </Link>
   </div>
 );
 
@@ -97,29 +121,43 @@ const RouteFallback = () => <LoadingSpinner fullScreen text="Loading..." />;
 
 const AppRoutes = () => {
   const { loading } = useAuth();
+
   if (loading) return <RouteFallback />;
 
   return (
     <Suspense fallback={<RouteFallback />}>
       <ScrollToTop />
       <AnalyticsTracker />
+
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/careers" element={<CareersPage />} />
+
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/support" element={<SupportPage />} />
+
+        {/* Terms and Privacy Routes */}
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+
         <Route path="/services" element={<ServicesPage />} />
         <Route path="/services/:serviceName" element={<DynamicServicePage />} />
+
         <Route path="/booking" element={<BookingForm />} />
         <Route path="/book" element={<BookingForm />} />
+
         <Route path="/unauthorized" element={<Unauthorized />} />
+
         <Route path="/payment/success" element={<PaymentSuccess />} />
         <Route path="/payment/failed" element={<PaymentFailed />} />
+
         <Route path="/dashboard" element={<DashboardRedirect />} />
         <Route path="/dashboard/*" element={<Navigate to="/dashboard" replace />} />
 
@@ -138,20 +176,28 @@ const AppRoutes = () => {
 
         <Route element={<ProtectedRoute allowedRoles={ADMIN_ROLES} />}>
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+
           <Route element={<AdminShell />}>
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
+
             <Route path="/admin/users" element={<AdminUsersPage />} />
             <Route path="/admin/users/*" element={<AdminUsersPage />} />
+
             <Route path="/admin/providers" element={<AdminProvidersPage />} />
             <Route path="/admin/providers/*" element={<AdminProvidersPage />} />
+
             <Route path="/admin/bookings" element={<AdminBookingsPage />} />
             <Route path="/admin/bookings/*" element={<AdminBookingsPage />} />
+
             <Route path="/admin/complaints" element={<AdminComplaintsPage />} />
             <Route path="/admin/complaints/*" element={<AdminComplaintsPage />} />
+
             <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
             <Route path="/admin/analytics/*" element={<AdminAnalyticsPage />} />
+
             <Route path="/admin/reviews" element={<AdminReviewsPage />} />
             <Route path="/admin/reviews/*" element={<AdminReviewsPage />} />
+
             <Route path="/admin/settings" element={<AdminSettingsPage />} />
             <Route path="/admin/settings/*" element={<AdminSettingsPage />} />
           </Route>
@@ -168,7 +214,20 @@ const App = () => (
   <ErrorBoundary variant="page" release={RELEASE}>
     <PaymentProvider>
       <AppRoutes />
-      <Toaster position="top-right" toastOptions={{ duration: 4000, style: { background: '#111827', color: '#fff', borderRadius: 12, fontWeight: 600, fontSize: 13 } }} />
+
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          duration: 4000,
+          style: {
+            background: '#111827',
+            color: '#fff',
+            borderRadius: 12,
+            fontWeight: 600,
+            fontSize: 13,
+          },
+        }}
+      />
     </PaymentProvider>
   </ErrorBoundary>
 );
