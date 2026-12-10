@@ -416,8 +416,21 @@ const ProviderDashboard = () => {
     (providerId) => {
       if (stompClient.current?.active) return;
 
-      const baseUrl = process.env.REACT_APP_API_URL || "http://localhost:8081";
-      const socketUrl = `${baseUrl}/quickks/ws`;
+      // Vite production API URL. SockJS expects an HTTP(S) URL, not WS/WSS.
+      // Supports VITE_API_BASE_URL with or without the /quickks context path.
+      const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || "https://api.quickks.in";
+      let apiUrl;
+      try {
+        apiUrl = new URL(rawBaseUrl);
+      } catch (error) {
+        console.error("Invalid VITE_API_BASE_URL:", rawBaseUrl, error);
+        showSnackbar("Invalid API URL configuration.", "error");
+        return;
+      }
+      const basePath = apiUrl.pathname.replace(/\/+$/, "");
+      const contextPath = basePath.endsWith("/quickks") ? basePath : `${basePath}/quickks`;
+      const socketUrl = `${apiUrl.origin}${contextPath}/ws`;
+      console.log("Provider WebSocket URL:", socketUrl);
 
       const client = new Client({
         webSocketFactory: () =>

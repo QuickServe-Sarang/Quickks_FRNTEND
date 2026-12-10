@@ -1,4 +1,4 @@
-// src/contexts/WebSocketProvider.js - FIXED (SockJS + STOMP)
+// src/contexts/WebSocketProvider.jsx - FIXED (SockJS + STOMP, context-path /quickks)
 import React, {
   createContext,
   useContext,
@@ -91,13 +91,21 @@ export const useWebSocketSubscription = (topic, handler) => {
   }, [topic, isConnected, stompClient]);
 };
 
-// SockJS needs http/https (not ws/wss)
+// Backend context-path
+const CONTEXT_PATH = '/quickks';
+
+// SockJS needs http/https (not ws/wss).
+// Only scheme + host is taken from the env URL, so /api, /api/v1 or /quickks
+// in VITE_API_BASE_URL is ignored. Final URL: https://api.quickks.in/quickks/ws
 const getSockJsUrl = () => {
-  const base = (import.meta.env.VITE_API_BASE_URL || 'https://api.quickks.in')
-    .replace(/\/+$/, '')
-    .replace(/\/api\/v1/, '')
-    .replace(/\/api/, '');
-  return `${base}/ws`;
+  const raw = import.meta.env.VITE_API_BASE_URL || 'https://api.quickks.in';
+  let origin;
+  try {
+    origin = new URL(raw).origin;
+  } catch {
+    origin = 'https://api.quickks.in';
+  }
+  return `${origin}${CONTEXT_PATH}/ws`;
 };
 
 export const WebSocketProvider = ({ children }) => {
