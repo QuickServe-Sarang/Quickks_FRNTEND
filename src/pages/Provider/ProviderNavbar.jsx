@@ -1,11 +1,18 @@
 // src/components/Provider/ProviderNavbar.jsx
+// Modern, responsive provider navbar:
+//  - Glass top bar that gains a shadow on scroll
+//  - Pill-style navigation on large screens (>= lg)
+//  - Slide-in drawer on tablet / mobile
+//  - Notification panel + account menu
 import React, { useState, useCallback, useMemo, useEffect } from "react";
 import {
   AppBar,
   Toolbar,
+  Container,
   Typography,
   IconButton,
   Button,
+  ButtonBase,
   Box,
   Drawer,
   List,
@@ -19,26 +26,27 @@ import {
   MenuItem,
   Tooltip,
   Badge,
+  Chip,
   useMediaQuery,
-  useTheme,
-  Chip
+  useScrollTrigger
 } from "@mui/material";
+import { alpha, useTheme } from "@mui/material/styles";
 import {
   Menu as MenuIcon,
+  Close as CloseIcon,
   Dashboard as DashboardIcon,
   Assignment as AssignmentIcon,
   AccountCircle as AccountCircleIcon,
   Logout as LogoutIcon,
   Settings as SettingsIcon,
   Notifications as NotificationsIcon,
+  NotificationsNone as NotificationsNoneIcon,
   Help as HelpIcon,
   Work as WorkIcon,
   Payment as PaymentIcon,
   Star as StarIcon,
-  DarkMode as DarkModeIcon,
-  LightMode as LightModeIcon,
-  ChevronLeft as ChevronLeftIcon,
-  ChevronRight as ChevronRightIcon
+  FlashOn as FlashOnIcon,
+  KeyboardArrowDown as ArrowDownIcon
 } from "@mui/icons-material";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
@@ -48,7 +56,7 @@ import { useNotifications } from "../../contexts/NotificationContext";
 // CONSTANTS
 // ==========================================================
 const DASHBOARD_PATH = "/dashboard/provider";
-const PROFILE_PATH = "/provider/create-profile"; // same path everywhere (was inconsistent)
+const PROFILE_PATH = "/provider/profile";
 const SETTINGS_PATH = "/provider/settings";
 const HELP_PATH = "/provider/help";
 
@@ -61,17 +69,29 @@ const NAV_ITEMS = [
   { label: "Profile", path: PROFILE_PATH, icon: AccountCircleIcon }
 ];
 
-const DRAWER_WIDTH = 280;
-const COLLAPSED_DRAWER_WIDTH = 72;
-const APPBAR_HEIGHT = 64;
-const THEME_KEY = "quickks-theme";
+const BRAND = {
+  primary: "#4f46e5",
+  purple: "#8b5cf6",
+  dark: "#0f172a",
+  muted: "#64748b",
+  border: "#e2e8f0",
+  soft: "#f1f5f9"
+};
 
-const getInitialDarkMode = () => {
-  try {
-    return localStorage.getItem(THEME_KEY) === "dark";
-  } catch {
-    return false;
-  }
+const BRAND_GRADIENT = `linear-gradient(135deg, ${BRAND.primary} 0%, ${BRAND.purple} 100%)`;
+
+const timeAgo = (value) => {
+  if (!value) return "";
+  const t = new Date(value).getTime();
+  if (Number.isNaN(t)) return "";
+  const diff = Math.max(0, Date.now() - t);
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return "Just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  return `${d}d ago`;
 };
 
 // ==========================================================
@@ -81,16 +101,17 @@ const ProviderNavbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  // 6 nav items need ~1200px, so use the drawer below "lg"
+  const isCompact = useMediaQuery(theme.breakpoints.down("lg"));
+  const scrolled = useScrollTrigger({ disableHysteresis: true, threshold: 8 });
+
   const { user, logout } = useAuth();
-  const { unreadCount = 0, notifications = [] } = useNotifications();
+  const { unreadCount = 0, notifications = [], markAllAsRead } = useNotifications();
 
   // ---------------- State ----------------
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
   const [notificationAnchor, setNotificationAnchor] = useState(null);
-  const [darkMode, setDarkMode] = useState(getInitialDarkMode);
 
   // ---------------- Derived ----------------
   const userName = user?.fullName || user?.name || "Provider";
@@ -108,26 +129,14 @@ const ProviderNavbar = () => {
     [userName]
   );
 
-  // ---------------- Theme attribute (synced in an effect, persisted) ----------------
+  // Close the drawer if the screen grows to desktop
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", darkMode ? "dark" : "light");
-    try {
-      localStorage.setItem(THEME_KEY, darkMode ? "dark" : "light");
-    } catch {
-      /* storage unavailable */
-    }
-  }, [darkMode]);
-
-  // Close the mobile drawer if the screen grows to desktop
-  useEffect(() => {
-    if (!isMobile) setDrawerOpen(false);
-  }, [isMobile]);
+    if (!isCompact) setDrawerOpen(false);
+  }, [isCompact]);
 
   // ---------------- Handlers ----------------
   const handleDrawerToggle = useCallback(() => setDrawerOpen((p) => !p), []);
   const handleDrawerClose = useCallback(() => setDrawerOpen(false), []);
-  const handleCollapseToggle = useCallback(() => setCollapsed((p) => !p), []);
-  const handleThemeToggle = useCallback(() => setDarkMode((p) => !p), []);
 
   const handleNavClick = useCallback(
     (path) => {
@@ -159,7 +168,17 @@ const ProviderNavbar = () => {
     navigate(path);
   };
 
-  // exact match for dashboard, segment match for others (/provider/job won't match /provider/jobs2)
+  const handleNotificationClick = (n) => {
+    handleNotificationClose();
+    const target = n?.link || n?.url;
+    if (target) navigate(target);
+  };
+
+  const handleMarkAllRead = () => {
+    if (typeof markAllAsRead === "function") markAllAsRead();
+  };
+
+  // exact match for dashboard, segment match for others
   const isActive = useCallback(
     (path) => {
       const current = location.pathname;
@@ -170,10 +189,56 @@ const ProviderNavbar = () => {
   );
 
   // ==========================================================
-  // DESKTOP TOP NAV
+  // BRAND / LOGO
+  // ==========================================================
+  const renderLogo = () => (
+    <ButtonBase
+      onClick={() => navigate(DASHBOARD_PATH)}
+      aria-label="Go to dashboard"
+      sx={{ display: "flex", alignItems: "center", gap: 1.25, borderRadius: 2, p: 0.5, textAlign: "left" }}
+    >
+      <Box
+        sx={{
+          width: 38,
+          height: 38,
+          display: "grid",
+          placeItems: "center",
+          borderRadius: "12px",
+          color: "#fff",
+          background: BRAND_GRADIENT,
+          boxShadow: `0 6px 14px ${alpha(BRAND.primary, 0.35)}`
+        }}
+      >
+        <FlashOnIcon fontSize="small" />
+      </Box>
+      <Box sx={{ lineHeight: 1 }}>
+        <Typography sx={{ fontWeight: 800, fontSize: 18, color: BRAND.dark, letterSpacing: "-0.3px", lineHeight: 1.1 }}>
+          Quickks<Box component="span" sx={{ color: "#f97316" }}>.</Box>
+        </Typography>
+        <Typography sx={{ fontSize: 11, fontWeight: 600, color: BRAND.muted, letterSpacing: "0.6px", textTransform: "uppercase" }}>
+          Provider
+        </Typography>
+      </Box>
+    </ButtonBase>
+  );
+
+  // ==========================================================
+  // DESKTOP NAV (pill group)
   // ==========================================================
   const renderDesktopNav = () => (
-    <Box sx={{ display: { xs: "none", md: "flex" }, alignItems: "center", gap: 1 }}>
+    <Box
+      component="nav"
+      aria-label="Provider navigation"
+      sx={{
+        display: { xs: "none", lg: "flex" },
+        alignItems: "center",
+        gap: 0.25,
+        p: 0.5,
+        borderRadius: "999px",
+        bgcolor: BRAND.soft,
+        border: `1px solid ${BRAND.border}`
+      }}
+    >
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         const active = isActive(item.path);
@@ -181,19 +246,25 @@ const ProviderNavbar = () => {
         return (
           <Button
             key={item.path}
-            startIcon={<Icon />}
+            startIcon={<Icon sx={{ fontSize: 18 }} />}
             onClick={() => navigate(item.path)}
             aria-current={active ? "page" : undefined}
             sx={{
-              color: active ? "primary.main" : "text.secondary",
-              fontWeight: active ? 600 : 400,
+              minHeight: 36,
+              px: 1.75,
+              py: 0.5,
+              borderRadius: "999px",
               textTransform: "none",
-              borderRadius: 2,
-              px: 2,
-              py: 0.8,
+              whiteSpace: "nowrap",
+              fontSize: 14,
+              fontWeight: active ? 700 : 600,
+              color: active ? BRAND.primary : BRAND.muted,
+              bgcolor: active ? "#fff" : "transparent",
+              boxShadow: active ? "0 1px 4px rgba(15,23,42,0.14)" : "none",
+              transition: "all .2s ease",
               "&:hover": {
-                backgroundColor: active ? "primary.light" : "action.hover",
-                color: active ? "primary.dark" : "text.primary"
+                bgcolor: active ? "#fff" : alpha(BRAND.primary, 0.08),
+                color: BRAND.primary
               }
             }}
           >
@@ -205,132 +276,113 @@ const ProviderNavbar = () => {
   );
 
   // ==========================================================
-  // DRAWER CONTENT
-  // isCollapsed is passed in: the mobile drawer is never collapsed
+  // MOBILE / TABLET DRAWER
   // ==========================================================
-  const renderFooterItem = ({ label, icon: Icon, onClick, isCollapsed, danger }) => (
-    <Tooltip title={isCollapsed ? label : ""} placement="right">
-      <ListItemButton
-        onClick={onClick}
-        sx={{
-          borderRadius: 2,
-          justifyContent: isCollapsed ? "center" : "flex-start",
-          px: isCollapsed ? 1 : 2,
-          py: 1,
-          mb: 1,
-          ...(danger && {
-            color: "error.main",
-            "&:hover": { backgroundColor: "error.light", color: "error.contrastText" }
-          })
-        }}
-      >
-        <ListItemIcon
-          sx={{
-            minWidth: isCollapsed ? "auto" : 40,
-            justifyContent: "center",
-            ...(danger && { color: "inherit" })
-          }}
-        >
-          <Icon />
-        </ListItemIcon>
-        {!isCollapsed && <ListItemText primary={label} />}
-      </ListItemButton>
-    </Tooltip>
-  );
-
-  const renderDrawerContent = (isCollapsed) => (
+  const renderDrawerContent = () => (
     <Box
-      sx={{
-        width: isCollapsed ? COLLAPSED_DRAWER_WIDTH : DRAWER_WIDTH,
-        height: "100%",
-        display: "flex",
-        flexDirection: "column"
-      }}
+      role="presentation"
+      sx={{ width: { xs: "min(86vw, 320px)", sm: 320 }, height: "100%", display: "flex", flexDirection: "column", bgcolor: "#fff" }}
     >
-      {/* Header */}
+      {/* Gradient header */}
       <Box
         sx={{
-          p: isCollapsed ? 2 : 3,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: isCollapsed ? "center" : "space-between",
-          borderBottom: 1,
-          borderColor: "divider"
+          position: "relative",
+          overflow: "hidden",
+          p: 2.5,
+          pt: 3,
+          color: "#fff",
+          background: `linear-gradient(135deg, ${BRAND.dark} 0%, ${BRAND.primary} 100%)`,
+          "&::after": {
+            content: '""',
+            position: "absolute",
+            right: -40,
+            top: -40,
+            width: 150,
+            height: 150,
+            borderRadius: "50%",
+            background: "rgba(255,255,255,0.08)"
+          }
         }}
       >
-        {!isCollapsed && (
-          <Typography variant="h6" fontWeight="bold" color="primary.main">
-            Quickks
-          </Typography>
-        )}
-        {!isMobile && (
-          <IconButton
-            onClick={handleCollapseToggle}
-            size="small"
-            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {isCollapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
-          </IconButton>
-        )}
-      </Box>
+        <IconButton
+          onClick={handleDrawerClose}
+          aria-label="Close menu"
+          size="small"
+          sx={{ position: "absolute", top: 10, right: 10, color: "#fff", bgcolor: "rgba(255,255,255,0.15)", zIndex: 1, "&:hover": { bgcolor: "rgba(255,255,255,0.25)" } }}
+        >
+          <CloseIcon fontSize="small" />
+        </IconButton>
 
-      {/* User info */}
-      {!isCollapsed && user && (
-        <Box sx={{ p: 2, display: "flex", alignItems: "center", gap: 2, borderBottom: 1, borderColor: "divider" }}>
-          <Avatar src={userAvatar} alt={userName} sx={{ bgcolor: "primary.main", width: 40, height: 40 }}>
+        <Box sx={{ position: "relative", zIndex: 1, display: "flex", alignItems: "center", gap: 1.75 }}>
+          <Avatar
+            src={userAvatar}
+            alt={userName}
+            sx={{ width: 56, height: 56, fontWeight: 800, bgcolor: "rgba(255,255,255,0.2)", border: "2px solid rgba(255,255,255,0.8)" }}
+          >
             {userInitials}
           </Avatar>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="subtitle2" fontWeight="bold" noWrap>
-              {userName}
-            </Typography>
-            <Typography variant="caption" color="text.secondary" noWrap display="block">
-              {userEmail}
-            </Typography>
-            <Chip label="Provider" size="small" color="primary" sx={{ mt: 0.5, height: 20, fontSize: "0.625rem" }} />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography noWrap sx={{ fontWeight: 800, fontSize: 17 }}>{userName}</Typography>
+            <Typography noWrap sx={{ fontSize: 12.5, opacity: 0.85 }}>{userEmail}</Typography>
+            <Chip
+              label="Service Provider"
+              size="small"
+              sx={{ mt: 0.75, height: 20, fontSize: 11, fontWeight: 700, color: "#fff", bgcolor: "rgba(255,255,255,0.18)" }}
+            />
           </Box>
         </Box>
-      )}
+      </Box>
 
       {/* Navigation */}
-      <List sx={{ flex: 1, px: 1, py: 2, overflowY: "auto" }}>
+      <List sx={{ flex: 1, px: 1.5, py: 2, overflowY: "auto" }}>
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = isActive(item.path);
 
           return (
             <ListItem key={item.path} disablePadding sx={{ mb: 0.5 }}>
-              <Tooltip title={isCollapsed ? item.label : ""} placement="right">
-                <ListItemButton
-                  selected={active}
-                  onClick={() => handleNavClick(item.path)}
-                  sx={{
-                    borderRadius: 2,
-                    justifyContent: isCollapsed ? "center" : "flex-start",
-                    px: isCollapsed ? 1 : 2,
-                    py: 1,
-                    "&.Mui-selected": {
-                      backgroundColor: "primary.light",
-                      "&:hover": { backgroundColor: "primary.light" }
-                    }
-                  }}
-                >
-                  <ListItemIcon sx={{ minWidth: isCollapsed ? "auto" : 40, justifyContent: "center" }}>
-                    <Icon sx={{ color: active ? "primary.main" : "inherit" }} />
-                  </ListItemIcon>
-                  {!isCollapsed && <ListItemText primary={item.label} />}
-                </ListItemButton>
-              </Tooltip>
+              <ListItemButton
+                onClick={() => handleNavClick(item.path)}
+                aria-current={active ? "page" : undefined}
+                sx={{
+                  borderRadius: "12px",
+                  px: 2,
+                  py: 1.1,
+                  bgcolor: active ? alpha(BRAND.primary, 0.1) : "transparent",
+                  "&:hover": { bgcolor: active ? alpha(BRAND.primary, 0.14) : BRAND.soft }
+                }}
+              >
+                <ListItemIcon sx={{ minWidth: 40, color: active ? BRAND.primary : BRAND.muted }}>
+                  <Icon />
+                </ListItemIcon>
+                <ListItemText
+                  primary={item.label}
+                  primaryTypographyProps={{ fontWeight: active ? 700 : 600, color: active ? BRAND.primary : BRAND.dark, fontSize: 15 }}
+                />
+                {active && <Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: BRAND.primary }} />}
+              </ListItemButton>
             </ListItem>
           );
         })}
       </List>
 
       {/* Footer */}
-      <Box sx={{ p: 2, borderTop: 1, borderColor: "divider" }}>
-        {renderFooterItem({ label: "Settings", icon: SettingsIcon, onClick: () => handleNavClick(SETTINGS_PATH), isCollapsed })}
-        {renderFooterItem({ label: "Help & Support", icon: HelpIcon, onClick: () => handleNavClick(HELP_PATH), isCollapsed })}
-        {renderFooterItem({ label: "Logout", icon: LogoutIcon, onClick: handleLogout, isCollapsed, danger: true })}
+      <Box sx={{ p: 1.5, borderTop: `1px solid ${BRAND.border}` }}>
+        <ListItemButton onClick={() => handleNavClick(SETTINGS_PATH)} sx={{ borderRadius: "12px", mb: 0.5 }}>
+          <ListItemIcon sx={{ minWidth: 40, color: BRAND.muted }}><SettingsIcon /></ListItemIcon>
+          <ListItemText primary="Settings" primaryTypographyProps={{ fontWeight: 600, fontSize: 15 }} />
+        </ListItemButton>
+        <ListItemButton onClick={() => handleNavClick(HELP_PATH)} sx={{ borderRadius: "12px", mb: 0.5 }}>
+          <ListItemIcon sx={{ minWidth: 40, color: BRAND.muted }}><HelpIcon /></ListItemIcon>
+          <ListItemText primary="Help & Support" primaryTypographyProps={{ fontWeight: 600, fontSize: 15 }} />
+        </ListItemButton>
+        <ListItemButton
+          onClick={handleLogout}
+          sx={{ borderRadius: "12px", color: "#dc2626", "&:hover": { bgcolor: "#fee2e2" } }}
+        >
+          <ListItemIcon sx={{ minWidth: 40, color: "inherit" }}><LogoutIcon /></ListItemIcon>
+          <ListItemText primary="Logout" primaryTypographyProps={{ fontWeight: 700, fontSize: 15 }} />
+        </ListItemButton>
       </Box>
     </Box>
   );
@@ -338,181 +390,226 @@ const ProviderNavbar = () => {
   // ==========================================================
   // RENDER
   // ==========================================================
+  const hasNotifications = Array.isArray(notifications) && notifications.length > 0;
+
   return (
     <>
       <AppBar
         position="sticky"
-        elevation={1}
+        elevation={0}
         sx={{
-          bgcolor: "background.paper",
-          color: "text.primary",
-          borderBottom: 1,
-          borderColor: "divider",
-          zIndex: theme.zIndex.drawer + 1
+          color: BRAND.dark,
+          bgcolor: alpha("#ffffff", scrolled ? 0.92 : 0.8),
+          backdropFilter: "saturate(180%) blur(14px)",
+          WebkitBackdropFilter: "saturate(180%) blur(14px)",
+          borderBottom: `1px solid ${scrolled ? BRAND.border : "transparent"}`,
+          boxShadow: scrolled ? "0 8px 24px rgba(15,23,42,0.06)" : "none",
+          transition: "all .25s ease",
+          zIndex: theme.zIndex.appBar
         }}
       >
-        <Toolbar sx={{ display: "flex", justifyContent: "space-between", minHeight: { xs: 56, sm: APPBAR_HEIGHT } }}>
-          {/* Left */}
-          <Box display="flex" alignItems="center" gap={1}>
-            <IconButton
-              edge="start"
-              color="inherit"
-              onClick={handleDrawerToggle}
-              aria-label="Open navigation menu"
-              sx={{ display: { md: "none" } }}
-            >
-              <MenuIcon />
-            </IconButton>
-
-            <Typography
-              variant="h6"
-              component="a"
-              onClick={() => navigate(DASHBOARD_PATH)}
-              sx={{
-                fontWeight: 700,
-                background: "linear-gradient(135deg, #6366f1, #8b5cf6)",
-                backgroundClip: "text",
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-                cursor: "pointer",
-                letterSpacing: "0.5px",
-                textDecoration: "none"
-              }}
-            >
-              Quickks Provider
-            </Typography>
-          </Box>
-
-          {renderDesktopNav()}
-
-          {/* Right */}
-          <Box display="flex" alignItems="center" gap={1}>
-            <Tooltip title={darkMode ? "Light mode" : "Dark mode"}>
-              <IconButton onClick={handleThemeToggle} size="small" aria-label="Toggle theme">
-                {darkMode ? <LightModeIcon /> : <DarkModeIcon />}
+        <Container maxWidth="xl" disableGutters sx={{ px: { xs: 1, sm: 2, md: 3 } }}>
+          <Toolbar disableGutters sx={{ minHeight: { xs: 60, md: 68 }, display: "flex", justifyContent: "space-between", gap: 1.5 }}>
+            {/* Left */}
+            <Box display="flex" alignItems="center" gap={0.5} sx={{ minWidth: 0 }}>
+              <IconButton
+                edge="start"
+                onClick={handleDrawerToggle}
+                aria-label="Open navigation menu"
+                sx={{ display: { lg: "none" }, color: BRAND.dark, mr: 0.5 }}
+              >
+                <MenuIcon />
               </IconButton>
-            </Tooltip>
+              {renderLogo()}
+            </Box>
 
-            <Tooltip title="Notifications">
-              <IconButton onClick={handleNotificationOpen} size="small" aria-label="Notifications">
-                <Badge badgeContent={unreadCount} color="error">
-                  <NotificationsIcon />
-                </Badge>
-              </IconButton>
-            </Tooltip>
+            {/* Center */}
+            {renderDesktopNav()}
 
-            <Tooltip title="Account">
-              <IconButton onClick={handleMenuOpen} size="small" sx={{ ml: 1 }} aria-label="Account menu">
-                <Avatar src={userAvatar} alt={userName} sx={{ width: 32, height: 32, bgcolor: "primary.main" }}>
+            {/* Right */}
+            <Box display="flex" alignItems="center" gap={1}>
+              <Tooltip title="Notifications">
+                <IconButton
+                  onClick={handleNotificationOpen}
+                  aria-label="Notifications"
+                  sx={{ color: BRAND.dark, bgcolor: BRAND.soft, border: `1px solid ${BRAND.border}`, "&:hover": { bgcolor: alpha(BRAND.primary, 0.1) } }}
+                >
+                  <Badge badgeContent={unreadCount} color="error" max={99}>
+                    <NotificationsIcon fontSize="small" />
+                  </Badge>
+                </IconButton>
+              </Tooltip>
+
+              <ButtonBase
+                onClick={handleMenuOpen}
+                aria-label="Account menu"
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1,
+                  pl: 0.5,
+                  pr: { xs: 0.5, md: 1.25 },
+                  py: 0.5,
+                  borderRadius: "999px",
+                  bgcolor: "#fff",
+                  border: `1px solid ${BRAND.border}`,
+                  transition: "box-shadow .2s ease",
+                  "&:hover": { boxShadow: "0 4px 14px rgba(15,23,42,0.1)" }
+                }}
+              >
+                <Avatar src={userAvatar} alt={userName} sx={{ width: 34, height: 34, fontSize: 14, fontWeight: 800, background: BRAND_GRADIENT }}>
                   {userInitials}
                 </Avatar>
-              </IconButton>
-            </Tooltip>
-          </Box>
-        </Toolbar>
+                <Box sx={{ display: { xs: "none", md: "block" }, textAlign: "left", maxWidth: 140 }}>
+                  <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.2 }}>{userName}</Typography>
+                  <Typography noWrap sx={{ fontSize: 11.5, color: BRAND.muted, lineHeight: 1.2 }}>Provider</Typography>
+                </Box>
+                <ArrowDownIcon sx={{ display: { xs: "none", md: "block" }, fontSize: 18, color: BRAND.muted }} />
+              </ButtonBase>
+            </Box>
+          </Toolbar>
+        </Container>
       </AppBar>
 
-      {/* User menu */}
+      {/* Account menu */}
       <Menu
         anchorEl={anchorEl}
         open={Boolean(anchorEl)}
         onClose={handleMenuClose}
         transformOrigin={{ horizontal: "right", vertical: "top" }}
         anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
-        PaperProps={{ sx: { width: 220, mt: 1 } }}
+        PaperProps={{
+          sx: { width: 250, mt: 1.25, borderRadius: "16px", border: `1px solid ${BRAND.border}`, boxShadow: "0 16px 40px rgba(15,23,42,0.14)" }
+        }}
+        MenuListProps={{ sx: { p: 0.75 } }}
       >
-        <Box px={2} py={1.5}>
-          <Typography variant="subtitle2" fontWeight="bold">{userName}</Typography>
-          <Typography variant="caption" color="text.secondary">{userEmail}</Typography>
-          <Box><Chip label="Provider" size="small" color="primary" sx={{ mt: 1, height: 20 }} /></Box>
+        <Box sx={{ p: 1.75, mb: 0.75, borderRadius: "12px", background: `linear-gradient(135deg, ${alpha(BRAND.primary, 0.1)}, ${alpha(BRAND.purple, 0.1)})` }}>
+          <Box display="flex" alignItems="center" gap={1.25}>
+            <Avatar src={userAvatar} alt={userName} sx={{ width: 40, height: 40, fontWeight: 800, background: BRAND_GRADIENT }}>
+              {userInitials}
+            </Avatar>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography noWrap sx={{ fontWeight: 800, fontSize: 14.5 }}>{userName}</Typography>
+              <Typography noWrap sx={{ fontSize: 12, color: BRAND.muted }}>{userEmail}</Typography>
+            </Box>
+          </Box>
         </Box>
-        <Divider />
-        <MenuItem onClick={() => goFromMenu(PROFILE_PATH)}>
-          <AccountCircleIcon fontSize="small" sx={{ mr: 1 }} /> Profile
+        <MenuItem onClick={() => goFromMenu(PROFILE_PATH)} sx={{ borderRadius: "10px", py: 1 }}>
+          <AccountCircleIcon fontSize="small" sx={{ mr: 1.5, color: BRAND.muted }} /> Profile
         </MenuItem>
-        <MenuItem onClick={() => goFromMenu(SETTINGS_PATH)}>
-          <SettingsIcon fontSize="small" sx={{ mr: 1 }} /> Settings
+        <MenuItem onClick={() => goFromMenu(SETTINGS_PATH)} sx={{ borderRadius: "10px", py: 1 }}>
+          <SettingsIcon fontSize="small" sx={{ mr: 1.5, color: BRAND.muted }} /> Settings
         </MenuItem>
-        <MenuItem onClick={() => goFromMenu(HELP_PATH)}>
-          <HelpIcon fontSize="small" sx={{ mr: 1 }} /> Help
+        <MenuItem onClick={() => goFromMenu(HELP_PATH)} sx={{ borderRadius: "10px", py: 1 }}>
+          <HelpIcon fontSize="small" sx={{ mr: 1.5, color: BRAND.muted }} /> Help & Support
         </MenuItem>
-        <Divider />
-        <MenuItem onClick={handleLogout} sx={{ color: "error.main" }}>
-          <LogoutIcon fontSize="small" sx={{ mr: 1 }} /> Logout
+        <Divider sx={{ my: 0.75 }} />
+        <MenuItem onClick={handleLogout} sx={{ borderRadius: "10px", py: 1, color: "#dc2626", fontWeight: 700, "&:hover": { bgcolor: "#fee2e2" } }}>
+          <LogoutIcon fontSize="small" sx={{ mr: 1.5 }} /> Logout
         </MenuItem>
       </Menu>
 
-      {/* Notifications menu */}
+      {/* Notifications panel */}
       <Menu
         anchorEl={notificationAnchor}
         open={Boolean(notificationAnchor)}
         onClose={handleNotificationClose}
         transformOrigin={{ horizontal: "right", vertical: "top" }}
         anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
-        PaperProps={{ sx: { width: 320, maxHeight: 400 } }}
+        PaperProps={{
+          sx: {
+            width: { xs: "min(92vw, 360px)", sm: 360 },
+            maxHeight: 440,
+            mt: 1.25,
+            borderRadius: "16px",
+            border: `1px solid ${BRAND.border}`,
+            boxShadow: "0 16px 40px rgba(15,23,42,0.14)"
+          }
+        }}
+        MenuListProps={{ sx: { p: 0 } }}
       >
-        <Box sx={{ p: 2, borderBottom: 1, borderColor: "divider" }}>
-          <Typography variant="subtitle1" fontWeight="bold">Notifications</Typography>
+        <Box sx={{ px: 2, py: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: `1px solid ${BRAND.border}` }}>
+          <Typography sx={{ fontWeight: 800, fontSize: 16 }}>
+            Notifications{unreadCount > 0 && (
+              <Chip label={unreadCount} size="small" color="error" sx={{ ml: 1, height: 20, fontWeight: 700 }} />
+            )}
+          </Typography>
+          {typeof markAllAsRead === "function" && unreadCount > 0 && (
+            <Button size="small" onClick={handleMarkAllRead} sx={{ textTransform: "none", fontWeight: 700 }}>
+              Mark all read
+            </Button>
+          )}
         </Box>
-        {Array.isArray(notifications) && notifications.length > 0 ? (
+
+        {hasNotifications ? (
           notifications.slice(0, 10).map((n, idx) => (
-            <MenuItem key={n.id ?? idx} onClick={handleNotificationClose} sx={{ whiteSpace: "normal" }}>
-              <Box>
-                <Typography variant="body2" fontWeight={n.read ? 400 : 600}>
+            <MenuItem
+              key={n.id ?? idx}
+              onClick={() => handleNotificationClick(n)}
+              sx={{
+                whiteSpace: "normal",
+                alignItems: "flex-start",
+                gap: 1.5,
+                px: 2,
+                py: 1.5,
+                bgcolor: n.read ? "transparent" : alpha(BRAND.primary, 0.05),
+                borderBottom: `1px solid ${BRAND.soft}`
+              }}
+            >
+              <Box
+                sx={{
+                  mt: 0.25,
+                  width: 34,
+                  height: 34,
+                  flexShrink: 0,
+                  display: "grid",
+                  placeItems: "center",
+                  borderRadius: "10px",
+                  color: BRAND.primary,
+                  bgcolor: alpha(BRAND.primary, 0.1)
+                }}
+              >
+                <NotificationsIcon sx={{ fontSize: 18 }} />
+              </Box>
+              <Box sx={{ minWidth: 0, flex: 1 }}>
+                <Typography sx={{ fontSize: 14, fontWeight: n.read ? 600 : 800 }}>
                   {n.title || "Notification"}
                 </Typography>
                 {n.message && (
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography sx={{ fontSize: 12.5, color: BRAND.muted, mt: 0.25 }}>
                     {n.message}
                   </Typography>
                 )}
+                {timeAgo(n.createdAt || n.timestamp) && (
+                  <Typography sx={{ fontSize: 11.5, color: "#94a3b8", mt: 0.5 }}>
+                    {timeAgo(n.createdAt || n.timestamp)}
+                  </Typography>
+                )}
               </Box>
+              {!n.read && <Box sx={{ width: 8, height: 8, mt: 1, borderRadius: "50%", bgcolor: BRAND.primary, flexShrink: 0 }} />}
             </MenuItem>
           ))
         ) : (
-          <Box sx={{ p: 2, textAlign: "center" }}>
-            <Typography variant="body2" color="text.secondary">
-              No new notifications
-            </Typography>
+          <Box sx={{ py: 5, px: 2, textAlign: "center" }}>
+            <Box sx={{ width: 56, height: 56, mx: "auto", mb: 1.5, display: "grid", placeItems: "center", borderRadius: "50%", bgcolor: BRAND.soft, color: BRAND.muted }}>
+              <NotificationsNoneIcon />
+            </Box>
+            <Typography sx={{ fontWeight: 700 }}>You're all caught up</Typography>
+            <Typography variant="body2" sx={{ color: BRAND.muted }}>No new notifications</Typography>
           </Box>
         )}
       </Menu>
 
-      {/* Mobile drawer (always full width, never collapsed) */}
-      {isMobile && (
+      {/* Drawer for mobile / tablet */}
+      {isCompact && (
         <Drawer
           anchor="left"
           open={drawerOpen}
           onClose={handleDrawerClose}
           ModalProps={{ keepMounted: true }}
+          PaperProps={{ sx: { borderTopRightRadius: 24, borderBottomRightRadius: 24, overflow: "hidden" } }}
         >
-          {renderDrawerContent(false)}
-        </Drawer>
-      )}
-
-      {/* Desktop drawer (collapsible) */}
-      {!isMobile && (
-        <Drawer
-          variant="permanent"
-          sx={{
-            width: collapsed ? COLLAPSED_DRAWER_WIDTH : DRAWER_WIDTH,
-            flexShrink: 0,
-            "& .MuiDrawer-paper": {
-              width: collapsed ? COLLAPSED_DRAWER_WIDTH : DRAWER_WIDTH,
-              boxSizing: "border-box",
-              top: APPBAR_HEIGHT,
-              height: `calc(100% - ${APPBAR_HEIGHT}px)`,
-              borderRight: 1,
-              borderColor: "divider",
-              overflowX: "hidden",
-              transition: theme.transitions.create("width", {
-                easing: theme.transitions.easing.sharp,
-                duration: theme.transitions.duration.enteringScreen
-              })
-            }
-          }}
-        >
-          {renderDrawerContent(collapsed)}
+          {renderDrawerContent()}
         </Drawer>
       )}
     </>
