@@ -54,7 +54,12 @@ const TABS = [
 
 const ROWS_PER_PAGE_OPTIONS = [10, 25, 50];
 const DEBOUNCE_MS = 500;
-const WS_URL = process.env.REACT_APP_WS_URL || "http://localhost:8081/quickks/ws";
+// Works in Vite (VITE_WS_URL) and in CRA (REACT_APP_WS_URL) without crashing on `process`.
+const ENV = (typeof import.meta !== "undefined" && import.meta.env) || {};
+const WS_URL =
+  ENV.VITE_WS_URL ||
+  (typeof process !== "undefined" ? process.env?.REACT_APP_WS_URL : undefined) ||
+  "http://localhost:8081/quickks/ws";
 
 /* ==========================================================
    HELPERS
