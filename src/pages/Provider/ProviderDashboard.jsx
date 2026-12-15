@@ -1,6 +1,3 @@
-// src/pages/Provider/ProviderDashboard.jsx
-// FIXED VERSION
-
 import React, {
   useEffect,
   useState,
@@ -8,9 +5,11 @@ import React, {
   useCallback,
   useMemo,
 } from "react";
+
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import api from "../../api/api";
+
 import SockJS from "sockjs-client";
 import { Client } from "@stomp/stompjs";
 
@@ -69,7 +68,7 @@ import {
   FaFilter,
   FaSort,
   FaEllipsisV,
-  FaTimesCircle, // ✅ FIX: Reject button sathi correct icon
+  FaTimesCircle,
   FaExclamationTriangle,
   FaPlusCircle,
   FaSync,
@@ -78,7 +77,10 @@ import {
 import ChatDrawer from "../../components/chat/ChatDrawer";
 import SLATimer from "../../components/common/SLATimer";
 
-/* ================= THEME ================= */
+/* =========================================================
+   THEME
+========================================================= */
+
 const themeColors = {
   primary: "#6366f1",
   success: "#10b981",
@@ -89,17 +91,172 @@ const themeColors = {
   lightGray: "#e2e8f0",
 };
 
-/* ================= STATUS GROUPS ================= */
-const NEW_STATUSES = ["REQUESTED", "PENDING", "ASSIGNED"];
+/* =========================================================
+   BOOKING STATUS
+========================================================= */
+
+const NEW_STATUSES = [
+  "REQUESTED",
+  "PENDING",
+  "ASSIGNED",
+];
+
 const ACTIVE_STATUSES = [
   "ACCEPTED",
   "PROVIDER_STARTED",
   "STARTED",
   "COMPLETED_BY_PROVIDER",
 ];
-const HISTORY_STATUSES = ["COMPLETED", "CANCELLED", "REJECTED"];
 
-/* ================= CARD STYLE ================= */
+const HISTORY_STATUSES = [
+  "COMPLETED",
+  "CANCELLED",
+  "REJECTED",
+];
+
+/* =========================================================
+   COMMON HELPERS
+========================================================= */
+
+const getBookingId = (booking) =>
+  booking?.bookingId ?? booking?.id ?? null;
+
+const getBookingKey = (booking) => {
+  const id = getBookingId(booking);
+  return id == null ? null : String(id);
+};
+
+const getAmount = (amount) => {
+  const value = Number(amount);
+  return Number.isFinite(value) ? value : 0;
+};
+
+const getStatusMeta = (status) => {
+  const s = String(status || "").toUpperCase();
+
+  const meta = {
+    REQUESTED: {
+      color: themeColors.warning,
+      label: "New Request",
+      icon: "🆕",
+      progress: 10,
+    },
+    PENDING: {
+      color: themeColors.warning,
+      label: "Pending",
+      icon: "⏳",
+      progress: 10,
+    },
+    ASSIGNED: {
+      color: themeColors.primary,
+      label: "Assigned",
+      icon: "📋",
+      progress: 20,
+    },
+    ACCEPTED: {
+      color: themeColors.primary,
+      label: "Accepted",
+      icon: "✅",
+      progress: 30,
+    },
+    PROVIDER_STARTED: {
+      color: "#8b5cf6",
+      label: "Traveling",
+      icon: "🚗",
+      progress: 40,
+    },
+    STARTED: {
+      color: "#8b5cf6",
+      label: "In Progress",
+      icon: "🔧",
+      progress: 60,
+    },
+    COMPLETED_BY_PROVIDER: {
+      color: themeColors.success,
+      label: "Completed (Waiting)",
+      icon: "⏰",
+      progress: 90,
+    },
+    COMPLETED: {
+      color: themeColors.success,
+      label: "Verified",
+      icon: "✨",
+      progress: 100,
+    },
+    CANCELLED: {
+      color: themeColors.danger,
+      label: "Cancelled",
+      icon: "❌",
+      progress: 0,
+    },
+    REJECTED: {
+      color: themeColors.danger,
+      label: "Rejected",
+      icon: "🚫",
+      progress: 0,
+    },
+  };
+
+  return (
+    meta[s] || {
+      color: "#64748b",
+      label: s || "Unknown",
+      icon: "📌",
+      progress: 0,
+    }
+  );
+};
+
+const formatDateTime = (dateString) => {
+  if (!dateString) return "Not scheduled";
+
+  const date = new Date(dateString);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Invalid date";
+  }
+
+  return date.toLocaleString("en-IN", {
+    weekday: "short",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
+const getTimeRemaining = (scheduledAt) => {
+  if (!scheduledAt) return "";
+
+  const date = new Date(scheduledAt);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  const diffMs = date.getTime() - Date.now();
+
+  if (diffMs < 0) return "Overdue";
+
+  const diffHrs = Math.floor(
+    diffMs / (1000 * 60 * 60)
+  );
+
+  const diffMins = Math.floor(
+    (diffMs % (1000 * 60 * 60)) / (1000 * 60)
+  );
+
+  if (diffHrs >= 24) {
+    const days = Math.floor(diffHrs / 24);
+    return `${days} day${days > 1 ? "s" : ""} left`;
+  }
+
+  if (diffHrs > 0) {
+    return `${diffHrs}h ${diffMins}m left`;
+  }
+
+  return `${diffMins}m left`;
+};
+
 const cardStyle = (statusColor) => ({
   p: 0,
   mb: 3,
@@ -107,91 +264,63 @@ const cardStyle = (statusColor) => ({
   overflow: "hidden",
   transition: "all 0.3s ease",
   "&:hover": {
-    transform: "translateY(-5px)",
+    transform: "translateY(-4px)",
     boxShadow: "0 15px 30px rgba(0,0,0,0.08)",
   },
   border: "1px solid #e2e8f0",
-  borderLeft: `10px solid ${statusColor}`,
-  position: "relative",
+  borderLeft: `8px solid ${statusColor}`,
 });
 
-/* ================= STATUS META ================= */
-// ✅ FIX: component baher kaadhla, mhanje re-render la navin function banat nahi
-const getStatusMeta = (status) => {
-  const s = status?.toUpperCase();
+/* =========================================================
+   MAIN COMPONENT
+========================================================= */
 
-  const meta = {
-    REQUESTED: { color: themeColors.warning, label: "New Request", icon: "🆕", action: "Accept/Reject", progress: 10 },
-    PENDING: { color: themeColors.warning, label: "Pending", icon: "⏳", action: "Accept/Reject", progress: 10 },
-    ASSIGNED: { color: themeColors.primary, label: "Assigned", icon: "📋", action: "Accept/Reject", progress: 20 },
-    ACCEPTED: { color: themeColors.primary, label: "Accepted", icon: "✅", action: "Start Job", progress: 30 },
-    PROVIDER_STARTED: { color: "#8b5cf6", label: "Traveling", icon: "🚗", action: "On the way", progress: 40 },
-    STARTED: { color: "#8b5cf6", label: "In Progress", icon: "🔧", action: "Complete Job", progress: 60 },
-    COMPLETED_BY_PROVIDER: { color: themeColors.success, label: "Completed (Waiting)", icon: "⏰", action: "Awaiting Confirmation", progress: 90 },
-    COMPLETED: { color: themeColors.success, label: "Verified", icon: "✨", action: "Done", progress: 100 },
-    CANCELLED: { color: themeColors.danger, label: "Cancelled", icon: "❌", action: "Cancelled", progress: 0 },
-    REJECTED: { color: themeColors.danger, label: "Rejected", icon: "🚫", action: "Rejected", progress: 0 },
-  };
-
-  return meta[s] || { color: "#64748b", label: s || "Unknown", icon: "📌", action: "", progress: 0 };
-};
-
-const formatDateTime = (dateString) => {
-  if (!dateString) return "Not scheduled";
-  try {
-    const date = new Date(dateString);
-    return date.toLocaleString(undefined, {
-      weekday: "short",
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch (e) {
-    return String(dateString);
-  }
-};
-
-const getTimeRemaining = (scheduledAt) => {
-  if (!scheduledAt) return "";
-  const diffMs = new Date(scheduledAt) - new Date();
-
-  if (diffMs < 0) return "Overdue";
-
-  const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
-  const diffMins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-
-  if (diffHrs > 24) {
-    const days = Math.floor(diffHrs / 24);
-    return `${days} day${days > 1 ? "s" : ""} left`;
-  } else if (diffHrs > 0) {
-    return `${diffHrs}h ${diffMins}m left`;
-  }
-  return `${diffMins}m left`;
-};
-
-/* ================= MAIN COMPONENT ================= */
 const ProviderDashboard = () => {
-  const { user, isAuthenticated, logout, token, refreshToken } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    logout,
+    token,
+    refreshToken,
+  } = useAuth();
+
   const navigate = useNavigate();
+
+  /* =======================================================
+     REFS
+  ======================================================= */
 
   const stompClient = useRef(null);
   const audioRef = useRef(null);
+
   const initialLoadDone = useRef(false);
   const refreshInProgress = useRef(false);
-  // ✅ FIX: latest token always ref madhe, mhanje reconnect la junha token vaparla jaat nahi
+  const mountedRef = useRef(false);
+  const logoutTimerRef = useRef(null);
+
+  // Latest token reference
   const tokenRef = useRef(token);
-  tokenRef.current = token;
+
+  // Token update outside render
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
+
+  /* =======================================================
+     STATES
+  ======================================================= */
 
   const [profile, setProfile] = useState(null);
   const [bookings, setBookings] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
   const [tabValue, setTabValue] = useState(0);
+
   const [sortBy, setSortBy] = useState("scheduledAt");
   const [sortDirection, setSortDirection] = useState("desc");
+
   const [searchQuery, setSearchQuery] = useState("");
   const [anchorEl, setAnchorEl] = useState(null);
 
@@ -202,18 +331,35 @@ const ProviderDashboard = () => {
   });
 
   const [isChatOpen, setIsChatOpen] = useState(false);
-  const [selectedBookingForChat, setSelectedBookingForChat] = useState(null);
-  const [selectedBookingForDetails, setSelectedBookingForDetails] = useState(null);
-  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
-  const [completionDialogOpen, setCompletionDialogOpen] = useState(false);
+
+  const [selectedBookingForChat, setSelectedBookingForChat] =
+    useState(null);
+
+  const [selectedBookingForDetails, setSelectedBookingForDetails] =
+    useState(null);
+
+  const [detailsModalOpen, setDetailsModalOpen] =
+    useState(false);
+
+  const [completionDialogOpen, setCompletionDialogOpen] =
+    useState(false);
+
   const [completionData, setCompletionData] = useState({
     notes: "",
     finalAmount: 0,
     bookingId: null,
   });
-  const [rejectionDialogOpen, setRejectionDialogOpen] = useState(false);
+
+  const [completing, setCompleting] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+
+  const [rejectionDialogOpen, setRejectionDialogOpen] =
+    useState(false);
+
   const [rejectionReason, setRejectionReason] = useState("");
-  const [rejectingBookingId, setRejectingBookingId] = useState(null);
+  const [rejectingBookingId, setRejectingBookingId] =
+    useState(null);
+
   const [roleCheckDone, setRoleCheckDone] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(true);
 
@@ -221,58 +367,128 @@ const ProviderDashboard = () => {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
-  const showSnackbar = useCallback((message, severity = "success") => {
-    setSnackbar({ open: true, message, severity });
+  /* =======================================================
+     SNACKBAR
+  ======================================================= */
+
+  const showSnackbar = useCallback(
+    (message, severity = "success") => {
+      if (!mountedRef.current) return;
+
+      setSnackbar({
+        open: true,
+        message,
+        severity,
+      });
+    },
+    []
+  );
+
+  const closeSnackbar = useCallback(() => {
+    setSnackbar((prev) => ({
+      ...prev,
+      open: false,
+    }));
   }, []);
 
-  const closeSnackbar = () => setSnackbar((s) => ({ ...s, open: false }));
+  /* =======================================================
+     COMPONENT MOUNT / CLEANUP
+  ======================================================= */
 
-  // ==========================================================
-  // ROLE VALIDATION
-  // ==========================================================
+  useEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+
+      if (logoutTimerRef.current) {
+        clearTimeout(logoutTimerRef.current);
+      }
+
+      if (stompClient.current) {
+        stompClient.current.deactivate();
+        stompClient.current = null;
+      }
+
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = "";
+        audioRef.current = null;
+      }
+    };
+  }, []);
+
+  /* =======================================================
+     ROLE VALIDATION
+  ======================================================= */
+
   useEffect(() => {
     if (!isAuthenticated || !token) {
+      setRoleCheckDone(false);
+      setIsAuthorized(false);
+
+      initialLoadDone.current = false;
+
       navigate("/login", {
-        state: { from: "/dashboard/provider", role: "provider" },
+        state: {
+          from: "/dashboard/provider",
+          role: "provider",
+        },
       });
+
       return;
     }
 
-    // user adhun load hot asel tar wait kara
     if (!user) return;
 
-    const userRole = String(user.role || "").toUpperCase();
-    // ✅ FIX: PROVIDER, SERVICE_PROVIDER, ROLE_PROVIDER, ROLE_SERVICE_PROVIDER sagle cover
-    const hasValidRole = /(^|_)PROVIDER$/.test(userRole);
+    const userRole = String(
+      user.role || ""
+    ).toUpperCase();
+
+    const hasValidRole =
+      /(^|_)PROVIDER$/.test(userRole);
 
     if (!hasValidRole) {
       setIsAuthorized(false);
-      setRoleCheckDone(true); // ✅ FIX: aadhi ithe true hot navhta, mhanun Access Denied screen disat navhti
+      setRoleCheckDone(true);
+
       showSnackbar(
-        `Access Denied: You are logged in as ${user.role || "Unknown"}. Provider access required.`,
+        `Access Denied: You are logged in as ${
+          user.role || "Unknown"
+        }. Provider access required.`,
         "error"
       );
-      const t = setTimeout(() => {
+
+      const timer = setTimeout(() => {
         navigate("/", {
           state: {
-            error: `Access Denied: You are logged in as ${user.role || "Unknown"}. Provider access required.`,
+            error: "Provider access required.",
           },
         });
       }, 3000);
-      return () => clearTimeout(t);
+
+      return () => clearTimeout(timer);
     }
 
     setIsAuthorized(true);
     setRoleCheckDone(true);
-  }, [isAuthenticated, user, navigate, token, showSnackbar]);
+  }, [
+    isAuthenticated,
+    user,
+    navigate,
+    token,
+    showSnackbar,
+  ]);
 
-  // ==========================================================
-  // AUDIO
-  // ==========================================================
+  /* =======================================================
+     AUDIO NOTIFICATION
+  ======================================================= */
+
   useEffect(() => {
-    const audio = new Audio();
-    audio.src = "/notification.mp3";
+    const audio = new Audio("/notification.mp3");
+
     audio.preload = "auto";
+
     audioRef.current = audio;
 
     return () => {
@@ -286,256 +502,343 @@ const ProviderDashboard = () => {
 
   const playNotificationSound = useCallback(async () => {
     if (!audioRef.current) return;
+
     try {
       await audioRef.current.play();
     } catch (error) {
-      console.debug("Notification sound play failed:", error.message);
+      console.debug(
+        "Notification sound failed:",
+        error.message
+      );
     }
   }, []);
 
-  // ==========================================================
-  // STATS
-  // ==========================================================
-  const stats = useMemo(() => {
-    const completed = bookings.filter((b) =>
-      ["COMPLETED", "COMPLETED_BY_PROVIDER"].includes(b.status?.toUpperCase())
-    );
+  /* =======================================================
+     BOOKING STATE UPDATE
+  ======================================================= */
 
-    const today = new Date().toDateString();
-    const todayEarnings = completed
-      .filter(
-        (b) =>
-          new Date(b.completedAt || b.updatedAt || b.createdAt).toDateString() === today
-      )
-      .reduce((acc, b) => acc + (b.totalAmount || 0), 0);
+  const updateBookingList = useCallback((updated) => {
+    if (!updated) return;
 
-    const pendingAmount = bookings
-      .filter((b) => b.status?.toUpperCase() === "COMPLETED_BY_PROVIDER")
-      .reduce((acc, b) => acc + (b.totalAmount || 0), 0);
+    const updatedKey = getBookingKey(updated);
 
-    const averageRating =
-      completed.length > 0
-        ? completed.reduce((acc, b) => acc + (b.customerRating || 0), 0) / completed.length
-        : 0;
+    if (!updatedKey) return;
 
-    // ✅ FIX: rating nehmi number mhanun handle kela (.toFixed crash tala)
-    const ratingValue = Number(profile?.rating) || averageRating || 5;
-
-    return {
-      totalEarnings: completed.reduce((acc, b) => acc + (b.totalAmount || 0), 0),
-      todayEarnings,
-      pendingAmount,
-      jobsFinished: completed.length,
-      activeJobs: bookings.filter((b) =>
-        ["ACCEPTED", "PROVIDER_STARTED", "STARTED"].includes(b.status?.toUpperCase())
-      ).length,
-      rating: ratingValue.toFixed(1),
-      completionRate: bookings.length
-        ? ((completed.length / bookings.length) * 100).toFixed(1)
-        : "0.0",
-      totalBookings: bookings.length,
-    };
-  }, [bookings, profile]);
-
-  const newCount = useMemo(
-    () => bookings.filter((b) => NEW_STATUSES.includes(b.status?.toUpperCase())).length,
-    [bookings]
-  );
-  const activeCount = useMemo(
-    () => bookings.filter((b) => ACTIVE_STATUSES.includes(b.status?.toUpperCase())).length,
-    [bookings]
-  );
-
-  // ==========================================================
-  // FILTER AND SORT  (✅ FIX: state + useEffect aivaji useMemo)
-  // ==========================================================
-  const filteredBookings = useMemo(() => {
-    let filtered = bookings.filter((b) => {
-      const s = b.status?.toUpperCase();
-      if (tabValue === 0) return NEW_STATUSES.includes(s);
-      if (tabValue === 1) return ACTIVE_STATUSES.includes(s);
-      return HISTORY_STATUSES.includes(s);
-    });
-
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      // ✅ FIX: String() vaparla, bookingId number asla tari crash hot nahi
-      filtered = filtered.filter(
-        (b) =>
-          String(b.customerName || "").toLowerCase().includes(query) ||
-          String(b.address || "").toLowerCase().includes(query) ||
-          String(b.serviceType || "").toLowerCase().includes(query) ||
-          String(b.bookingId || b.id || "").toLowerCase().includes(query)
+    setBookings((previous) => {
+      const index = previous.findIndex(
+        (booking) =>
+          getBookingKey(booking) === updatedKey
       );
-    }
 
-    const dir = sortDirection === "asc" ? 1 : -1;
-
-    return [...filtered].sort((a, b) => {
-      let aVal;
-      let bVal;
-
-      switch (sortBy) {
-        case "scheduledAt":
-          aVal = new Date(a.scheduledAt || a.createdAt).getTime() || 0;
-          bVal = new Date(b.scheduledAt || b.createdAt).getTime() || 0;
-          break;
-        case "customerName":
-          aVal = String(a.customerName || "").toLowerCase();
-          bVal = String(b.customerName || "").toLowerCase();
-          break;
-        case "totalAmount":
-          aVal = a.totalAmount || 0;
-          bVal = b.totalAmount || 0;
-          break;
-        case "status":
-          aVal = String(a.status || "");
-          bVal = String(b.status || "");
-          break;
-        default:
-          aVal = new Date(a.createdAt).getTime() || 0;
-          bVal = new Date(b.createdAt).getTime() || 0;
+      if (index === -1) {
+        return [updated, ...previous];
       }
 
-      if (aVal === bVal) return 0;
-      return aVal > bVal ? dir : -dir;
+      const next = [...previous];
+
+      next[index] = {
+        ...next[index],
+        ...updated,
+      };
+
+      return next;
     });
-  }, [bookings, tabValue, searchQuery, sortBy, sortDirection]);
+  }, []);
 
-  // ✅ FIX: tab/search badalla ki page 0 var jaa, nahitar rikami page disate
-  useEffect(() => {
-    setPage(0);
-  }, [tabValue, searchQuery, sortBy, sortDirection]);
+  /* =======================================================
+     WEBSOCKET
+  ======================================================= */
 
-  // ==========================================================
-  // WEBSOCKET
-  // ✅ FIX: manual handleReconnect kaadhla (STOMP cha reconnectDelay already reconnect karto,
-  //         donhi ekatra chalale tar double connection banayche)
-  // ==========================================================
   const connectWebSocket = useCallback(
     (providerId) => {
-      if (stompClient.current?.active) return;
+      if (!providerId) return;
 
-      // Vite production API URL. SockJS expects an HTTP(S) URL, not WS/WSS.
-      // Supports VITE_API_BASE_URL with or without the /quickks context path.
-      const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || "https://api.quickks.in";
+      if (stompClient.current?.active) {
+        return;
+      }
+
+      const rawBaseUrl =
+        import.meta.env.VITE_API_BASE_URL ||
+        "https://api.quickks.in";
+
       let apiUrl;
+
       try {
         apiUrl = new URL(rawBaseUrl);
       } catch (error) {
-        console.error("Invalid VITE_API_BASE_URL:", rawBaseUrl, error);
-        showSnackbar("Invalid API URL configuration.", "error");
+        console.error(
+          "Invalid API URL:",
+          rawBaseUrl,
+          error
+        );
+
+        showSnackbar(
+          "Invalid API URL configuration.",
+          "error"
+        );
+
         return;
       }
-      const basePath = apiUrl.pathname.replace(/\/+$/, "");
-      const contextPath = basePath.endsWith("/quickks") ? basePath : `${basePath}/quickks`;
-      const socketUrl = `${apiUrl.origin}${contextPath}/ws`;
-      console.log("Provider WebSocket URL:", socketUrl);
 
-      const client = new Client({
-        webSocketFactory: () =>
-          new SockJS(`${socketUrl}?token=${tokenRef.current || ""}`),
-        // ✅ FIX: prati connect/reconnect veli latest token header madhe
+      const basePath = apiUrl.pathname.replace(
+        /\/+$/,
+        ""
+      );
+
+      const contextPath = basePath.endsWith("/quickks")
+        ? basePath
+        : `${basePath}/quickks`;
+
+      const socketUrl =
+        `${apiUrl.origin}${contextPath}/ws`;
+
+      console.log(
+        "Provider WebSocket URL:",
+        socketUrl
+      );
+
+      let client;
+
+      client = new Client({
+        webSocketFactory: () => {
+          const currentToken = tokenRef.current;
+
+          /*
+           * Query token is retained for compatibility
+           * with a backend that authenticates SockJS
+           * using the URL query parameter.
+           *
+           * If your backend uses only STOMP headers,
+           * remove the query parameter here.
+           */
+
+          const url = currentToken
+            ? `${socketUrl}?token=${encodeURIComponent(
+                currentToken
+              )}`
+            : socketUrl;
+
+          return new SockJS(url);
+        },
+
         beforeConnect: () => {
-          client.connectHeaders = tokenRef.current
-            ? { Authorization: `Bearer ${tokenRef.current}` }
+          const currentToken = tokenRef.current;
+
+          client.connectHeaders = currentToken
+            ? {
+                Authorization: `Bearer ${currentToken}`,
+              }
             : {};
         },
+
         reconnectDelay: 5000,
         heartbeatIncoming: 4000,
         heartbeatOutgoing: 4000,
 
         onConnect: () => {
-          console.log("✅ WebSocket Connected:", providerId);
+          console.log(
+            "WebSocket Connected:",
+            providerId
+          );
 
-          client.subscribe(`/topic/provider/${providerId}/updates`, (message) => {
-            try {
-              const updated = JSON.parse(message.body);
-              playNotificationSound();
+          client.subscribe(
+            `/topic/provider/${providerId}/updates`,
+            (message) => {
+              try {
+                const updated = JSON.parse(
+                  message.body
+                );
 
-              const sameBooking = (b) =>
-                (updated.bookingId && b.bookingId === updated.bookingId) ||
-                (updated.id && b.id === updated.id);
+                if (!updated) return;
 
-              setBookings((prev) =>
-                prev.some(sameBooking)
-                  ? prev.map((b) => (sameBooking(b) ? { ...b, ...updated } : b))
-                  : [updated, ...prev]
-              );
+                console.log(
+                  "Live Booking Update:",
+                  updated
+                );
 
-              showSnackbar(
-                `🔔 Live Update: Booking ${updated.bookingId || updated.id}`,
-                "info"
-              );
-            } catch (e) {
-              console.error("Error processing WebSocket message:", e);
+                playNotificationSound();
+
+                updateBookingList(updated);
+
+                showSnackbar(
+                  `🔔 Booking ${
+                    updated.bookingId || updated.id
+                  } updated successfully.`,
+                  "info"
+                );
+              } catch (error) {
+                console.error(
+                  "WebSocket message error:",
+                  error
+                );
+              }
             }
-          });
+          );
         },
 
-        onStompError: (frame) => console.error("❌ STOMP Error:", frame),
-        onWebSocketError: (error) => console.error("❌ WebSocket Error:", error),
+        onStompError: (frame) => {
+          console.error(
+            "STOMP Error:",
+            frame.headers?.message,
+            frame.body
+          );
+        },
+
+        onWebSocketError: (error) => {
+          console.error(
+            "WebSocket Error:",
+            error
+          );
+        },
+
+        onWebSocketClose: (event) => {
+          console.warn(
+            "WebSocket Closed:",
+            event.code,
+            event.reason
+          );
+        },
+
+        onDisconnect: () => {
+          console.log(
+            "WebSocket Disconnected"
+          );
+        },
       });
 
       stompClient.current = client;
+
       client.activate();
     },
-    [playNotificationSound, showSnackbar]
+    [
+      playNotificationSound,
+      updateBookingList,
+      showSnackbar,
+    ]
   );
 
-  // ==========================================================
-  // LOAD DASHBOARD
-  // ==========================================================
+  /* =======================================================
+     FORCE LOGOUT
+  ======================================================= */
+
   const forceLogout = useCallback(() => {
-    showSnackbar("Session expired. Please login again.", "error");
-    setTimeout(() => {
+    showSnackbar(
+      "Session expired. Please login again.",
+      "error"
+    );
+
+    if (logoutTimerRef.current) {
+      clearTimeout(logoutTimerRef.current);
+    }
+
+    logoutTimerRef.current = setTimeout(() => {
+      if (stompClient.current) {
+        stompClient.current.deactivate();
+        stompClient.current = null;
+      }
+
       logout();
+
       navigate("/login");
-    }, 2000);
-  }, [logout, navigate, showSnackbar]);
+    }, 1500);
+  }, [
+    logout,
+    navigate,
+    showSnackbar,
+  ]);
+
+  /* =======================================================
+     LOAD DASHBOARD
+  ======================================================= */
 
   const loadDashboard = useCallback(
-    async (showRefreshIndicator = false, retried = false) => {
+    async (
+      showRefreshIndicator = false,
+      retried = false
+    ) => {
       if (refreshInProgress.current) return;
+
       refreshInProgress.current = true;
 
       try {
-        if (showRefreshIndicator) setRefreshing(true);
-        else setLoading(true);
+        if (showRefreshIndicator) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
 
         if (!tokenRef.current) {
           forceLogout();
           return;
         }
 
-        // ---------- PROFILE ----------
-        // ✅ FIX (MAIN BUG): state `profile` aivaji local variable vaparla.
-        //    Aadhi `if (profile)` null asaycha, mhanun bookings kadhich load hot navhte.
+        /* -----------------------------------------------
+           LOAD PROVIDER PROFILE
+        ------------------------------------------------ */
+
         let profileData = null;
 
         try {
-          const profileRes = await api.get("/api/v1/providers/me");
-          profileData = profileRes.data?.data || profileRes.data || null;
-          if (profileData) setProfile(profileData);
+          const profileRes = await api.get(
+            "/api/v1/providers/me"
+          );
+
+          profileData =
+            profileRes.data?.data ??
+            profileRes.data ??
+            null;
+
+          if (!profileData) {
+            throw new Error(
+              "Provider profile not found."
+            );
+          }
+
+          if (!mountedRef.current) return;
+
+          setProfile(profileData);
         } catch (profileErr) {
-          const status = profileErr.response?.status;
+          const status =
+            profileErr.response?.status;
 
           if (status === 404) {
-            showSnackbar(
-              "You haven't created a provider profile yet. Please complete your profile.",
-              "warning"
-            );
-            setTimeout(() => navigate("/provider/create-profile"), 2000);
+            if (mountedRef.current) {
+              setProfile(null);
+
+              showSnackbar(
+                "Provider profile not found. Please create your profile.",
+                "warning"
+              );
+
+              setTimeout(() => {
+                navigate("/provider/create-profile");
+              }, 2000);
+            }
+
             return;
           }
 
           if (status === 401 && !retried) {
-            // ✅ FIX: recursion aadhi flag reset kela, nahitar nested call skip vhaycha
             refreshInProgress.current = false;
-            const refreshResult = await refreshToken();
-            if (refreshResult?.success) {
-              return loadDashboard(showRefreshIndicator, true);
+
+            let refreshResult;
+
+            try {
+              refreshResult = await refreshToken();
+            } catch (refreshError) {
+              console.error(
+                "Token refresh failed:",
+                refreshError
+              );
             }
+
+            if (refreshResult?.success) {
+              return await loadDashboard(
+                showRefreshIndicator,
+                true
+              );
+            }
+
             forceLogout();
             return;
           }
@@ -543,220 +846,793 @@ const ProviderDashboard = () => {
           throw profileErr;
         }
 
-        if (!profileData) return;
+        /* -----------------------------------------------
+           LOAD PROVIDER BOOKINGS
+        ------------------------------------------------ */
 
-        // ---------- BOOKINGS ----------
         try {
-          const bookingRes = await api.get("/api/v1/bookings/provider/bookings");
-          const bookingData = bookingRes.data?.data || bookingRes.data || [];
-          const list = Array.isArray(bookingData) ? bookingData : bookingData?.content || [];
-          setBookings(list);
+          const bookingRes = await api.get(
+            "/api/v1/bookings/provider/bookings"
+          );
+
+          const bookingData =
+            bookingRes.data?.data ??
+            bookingRes.data ??
+            [];
+
+          let list = [];
+
+          if (Array.isArray(bookingData)) {
+            list = bookingData;
+          } else if (
+            Array.isArray(bookingData?.content)
+          ) {
+            list = bookingData.content;
+          } else if (
+            Array.isArray(bookingData?.bookings)
+          ) {
+            list = bookingData.bookings;
+          }
+
+          if (mountedRef.current) {
+            setBookings(list);
+          }
         } catch (bookingErr) {
-          console.warn("Could not load bookings:", bookingErr);
-          setBookings([]);
-          if (bookingErr.response?.status !== 404) {
-            showSnackbar("Could not load bookings. Please refresh.", "warning");
+          console.error(
+            "Booking API Error:",
+            bookingErr
+          );
+
+          if (bookingErr.response?.status === 401) {
+            if (!retried) {
+              refreshInProgress.current = false;
+
+              let refreshResult;
+
+              try {
+                refreshResult = await refreshToken();
+              } catch (refreshError) {
+                console.error(
+                  "Token refresh failed:",
+                  refreshError
+                );
+              }
+
+              if (refreshResult?.success) {
+                return await loadDashboard(
+                  showRefreshIndicator,
+                  true
+                );
+              }
+            }
+
+            forceLogout();
+            return;
+          }
+
+          if (bookingErr.response?.status === 404) {
+            if (mountedRef.current) {
+              setBookings([]);
+            }
+          } else {
+            showSnackbar(
+              "Could not load bookings. Please refresh.",
+              "warning"
+            );
           }
         }
 
-        // ---------- WEBSOCKET ----------
-        const providerId = profileData.id || profileData.providerId || profileData.userId;
-        if (providerId) connectWebSocket(providerId);
-      } catch (err) {
-        console.error("❌ Dashboard Load Error:", err);
+        /* -----------------------------------------------
+           CONNECT WEBSOCKET
+        ------------------------------------------------ */
 
-        if (err.response?.status === 401) {
+        const providerId =
+          profileData.id ||
+          profileData.providerId ||
+          profileData.userId;
+
+        if (providerId) {
+          connectWebSocket(providerId);
+        } else {
+          console.warn(
+            "Provider ID not found. WebSocket not connected."
+          );
+        }
+      } catch (error) {
+        console.error(
+          "Dashboard Load Error:",
+          error
+        );
+
+        const status =
+          error.response?.status;
+
+        if (status === 401) {
           forceLogout();
-        } else if (err.response?.status === 500) {
-          showSnackbar("Server error. Please try again later.", "error");
+        } else if (status === 500) {
+          showSnackbar(
+            "Server error. Please try again later.",
+            "error"
+          );
         } else {
           showSnackbar(
-            err.response?.data?.message || err.response?.data?.error || "Dashboard load failed",
+            error.response?.data?.message ||
+              error.response?.data?.error ||
+              error.message ||
+              "Dashboard loading failed.",
             "error"
           );
         }
       } finally {
-        setLoading(false);
-        setRefreshing(false);
         refreshInProgress.current = false;
+
+        if (mountedRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
-    // ✅ FIX: `profile` dependency kaadhli (tichyamule loadDashboard badalat hota ani WebSocket band vhaycha)
-    [connectWebSocket, navigate, refreshToken, forceLogout, showSnackbar]
+    [
+      connectWebSocket,
+      navigate,
+      refreshToken,
+      forceLogout,
+      showSnackbar,
+    ]
   );
 
-  // Initial load
+  /* =======================================================
+     INITIAL LOAD
+  ======================================================= */
+
   useEffect(() => {
-    if (isAuthorized && roleCheckDone && !initialLoadDone.current) {
+    if (
+      isAuthenticated &&
+      token &&
+      isAuthorized &&
+      roleCheckDone &&
+      !initialLoadDone.current
+    ) {
       initialLoadDone.current = true;
+
       loadDashboard();
     }
-  }, [loadDashboard, isAuthorized, roleCheckDone]);
+  }, [
+    isAuthenticated,
+    token,
+    isAuthorized,
+    roleCheckDone,
+    loadDashboard,
+  ]);
 
-  // ✅ FIX: cleanup vegla effect madhe, fakt unmount la chalto
-  useEffect(() => {
-    return () => {
-      if (stompClient.current) {
-        stompClient.current.deactivate();
-        stompClient.current = null;
-      }
+  /* =======================================================
+     DASHBOARD STATS
+  ======================================================= */
+
+  const stats = useMemo(() => {
+    const completed = bookings.filter(
+      (booking) =>
+        [
+          "COMPLETED",
+          "COMPLETED_BY_PROVIDER",
+        ].includes(
+          String(booking.status || "").toUpperCase()
+        )
+    );
+
+    const today = new Date().toDateString();
+
+    const todayEarnings = completed
+      .filter((booking) => {
+        const date =
+          booking.completedAt ||
+          booking.updatedAt ||
+          booking.createdAt;
+
+        if (!date) return false;
+
+        return (
+          new Date(date).toDateString() === today
+        );
+      })
+      .reduce(
+        (total, booking) =>
+          total + getAmount(booking.totalAmount),
+        0
+      );
+
+    const pendingAmount = bookings
+      .filter(
+        (booking) =>
+          String(booking.status || "").toUpperCase() ===
+          "COMPLETED_BY_PROVIDER"
+      )
+      .reduce(
+        (total, booking) =>
+          total + getAmount(booking.totalAmount),
+        0
+      );
+
+    const averageRating =
+      completed.length > 0
+        ? completed.reduce(
+            (total, booking) =>
+              total +
+              getAmount(booking.customerRating),
+            0
+          ) / completed.length
+        : 0;
+
+    const ratingValue =
+      Number(profile?.rating) ||
+      averageRating ||
+      5;
+
+    const totalEarnings = completed.reduce(
+      (total, booking) =>
+        total + getAmount(booking.totalAmount),
+      0
+    );
+
+    const activeJobs = bookings.filter(
+      (booking) =>
+        [
+          "ACCEPTED",
+          "PROVIDER_STARTED",
+          "STARTED",
+        ].includes(
+          String(booking.status || "").toUpperCase()
+        )
+    ).length;
+
+    return {
+      totalEarnings,
+      todayEarnings,
+      pendingAmount,
+      jobsFinished: completed.length,
+      activeJobs,
+      rating: ratingValue.toFixed(1),
+      completionRate: bookings.length
+        ? (
+            (completed.length / bookings.length) *
+            100
+          ).toFixed(1)
+        : "0.0",
+      totalBookings: bookings.length,
     };
-  }, []);
+  }, [bookings, profile]);
 
-  // ==========================================================
-  // ACTION HANDLERS
-  // ==========================================================
-  const runAction = async (request, successMsg, failMsg, severity = "success") => {
+  /* =======================================================
+     TAB COUNTS
+  ======================================================= */
+
+  const newCount = useMemo(
+    () =>
+      bookings.filter((booking) =>
+        NEW_STATUSES.includes(
+          String(booking.status || "").toUpperCase()
+        )
+      ).length,
+    [bookings]
+  );
+
+  const activeCount = useMemo(
+    () =>
+      bookings.filter((booking) =>
+        ACTIVE_STATUSES.includes(
+          String(booking.status || "").toUpperCase()
+        )
+      ).length,
+    [bookings]
+  );
+
+  /* =======================================================
+     FILTER AND SORT
+  ======================================================= */
+
+  const filteredBookings = useMemo(() => {
+    let filtered = bookings.filter((booking) => {
+      const status = String(
+        booking.status || ""
+      ).toUpperCase();
+
+      if (tabValue === 0) {
+        return NEW_STATUSES.includes(status);
+      }
+
+      if (tabValue === 1) {
+        return ACTIVE_STATUSES.includes(status);
+      }
+
+      return HISTORY_STATUSES.includes(status);
+    });
+
+    if (searchQuery.trim()) {
+      const query = searchQuery
+        .trim()
+        .toLowerCase();
+
+      filtered = filtered.filter((booking) => {
+        return (
+          String(booking.customerName || "")
+            .toLowerCase()
+            .includes(query) ||
+          String(booking.address || "")
+            .toLowerCase()
+            .includes(query) ||
+          String(booking.serviceType || "")
+            .toLowerCase()
+            .includes(query) ||
+          String(getBookingId(booking) || "")
+            .toLowerCase()
+            .includes(query) ||
+          String(booking.customerPhone || "")
+            .toLowerCase()
+            .includes(query)
+        );
+      });
+    }
+
+    const direction =
+      sortDirection === "asc" ? 1 : -1;
+
+    return [...filtered].sort((a, b) => {
+      let aValue;
+      let bValue;
+
+      switch (sortBy) {
+        case "scheduledAt":
+          aValue = new Date(
+            a.scheduledAt || a.createdAt || 0
+          ).getTime();
+
+          bValue = new Date(
+            b.scheduledAt || b.createdAt || 0
+          ).getTime();
+
+          break;
+
+        case "customerName":
+          aValue = String(
+            a.customerName || ""
+          ).toLowerCase();
+
+          bValue = String(
+            b.customerName || ""
+          ).toLowerCase();
+
+          break;
+
+        case "totalAmount":
+          aValue = getAmount(a.totalAmount);
+          bValue = getAmount(b.totalAmount);
+
+          break;
+
+        case "status":
+          aValue = String(a.status || "");
+          bValue = String(b.status || "");
+
+          break;
+
+        default:
+          aValue = new Date(
+            a.createdAt || 0
+          ).getTime();
+
+          bValue = new Date(
+            b.createdAt || 0
+          ).getTime();
+      }
+
+      if (aValue === bValue) return 0;
+
+      return aValue > bValue
+        ? direction
+        : -direction;
+    });
+  }, [
+    bookings,
+    tabValue,
+    searchQuery,
+    sortBy,
+    sortDirection,
+  ]);
+
+  /* =======================================================
+     PAGINATION
+  ======================================================= */
+
+  useEffect(() => {
+    setPage(0);
+  }, [
+    tabValue,
+    searchQuery,
+    sortBy,
+    sortDirection,
+    rowsPerPage,
+  ]);
+
+  // Prevent page from exceeding available pages
+  useEffect(() => {
+    const maxPage = Math.max(
+      0,
+      Math.ceil(filteredBookings.length / rowsPerPage) - 1
+    );
+
+    if (page > maxPage) {
+      setPage(maxPage);
+    }
+  }, [
+    filteredBookings.length,
+    rowsPerPage,
+    page,
+  ]);
+
+  const paginatedBookings = useMemo(() => {
+    const startIndex = page * rowsPerPage;
+
+    return filteredBookings.slice(
+      startIndex,
+      startIndex + rowsPerPage
+    );
+  }, [
+    filteredBookings,
+    page,
+    rowsPerPage,
+  ]);
+
+  /* =======================================================
+     ACTION HANDLER
+  ======================================================= */
+
+  const runAction = async (
+    request,
+    successMsg,
+    failMsg,
+    severity = "success"
+  ) => {
     try {
       await request();
+
       showSnackbar(successMsg, severity);
+
       await loadDashboard(true);
+
       return true;
-    } catch (err) {
-      console.error(`❌ ${failMsg}:`, err);
-      showSnackbar(err.response?.data?.message || failMsg, "error");
+    } catch (error) {
+      console.error(failMsg, error);
+
+      showSnackbar(
+        error.response?.data?.message ||
+          error.response?.data?.error ||
+          failMsg,
+        "error"
+      );
+
       return false;
     }
   };
 
-  const handleAccept = (bookingId) =>
-    runAction(
-      () => api.patch(`/api/v1/bookings/provider/${bookingId}/accept`),
-      "✅ Booking Accepted Successfully",
+  /* =======================================================
+     ACCEPT BOOKING
+  ======================================================= */
+
+  const handleAccept = async (bookingId) => {
+    if (!bookingId) return;
+
+    await runAction(
+      () =>
+        api.patch(
+          `/api/v1/bookings/provider/${bookingId}/accept`
+        ),
+      "Booking Accepted Successfully",
       "Failed to accept booking"
     );
+  };
+
+  /* =======================================================
+     REJECT BOOKING
+  ======================================================= */
 
   const handleReject = async () => {
-    if (!rejectingBookingId || !rejectionReason.trim()) {
-      showSnackbar("Please provide a reason for rejection", "warning");
+    if (!rejectingBookingId) {
+      showSnackbar(
+        "No booking selected.",
+        "warning"
+      );
+
       return;
     }
 
-    const ok = await runAction(
-      () =>
-        api.patch(`/api/v1/bookings/provider/${rejectingBookingId}/reject`, {
-          reason: rejectionReason,
-        }),
-      "✅ Booking Rejected",
-      "Failed to reject booking"
-    );
+    if (!rejectionReason.trim()) {
+      showSnackbar(
+        "Please provide a rejection reason.",
+        "warning"
+      );
 
-    if (ok) {
-      setRejectionDialogOpen(false);
-      setRejectionReason("");
-      setRejectingBookingId(null);
+      return;
+    }
+
+    setRejecting(true);
+
+    try {
+      const ok = await runAction(
+        () =>
+          api.patch(
+            `/api/v1/bookings/provider/${rejectingBookingId}/reject`,
+            {
+              reason: rejectionReason.trim(),
+            }
+          ),
+        "Booking Rejected Successfully",
+        "Failed to reject booking"
+      );
+
+      if (ok) {
+        setRejectionDialogOpen(false);
+        setRejectionReason("");
+        setRejectingBookingId(null);
+      }
+    } finally {
+      setRejecting(false);
     }
   };
 
-  const handleStart = (bookingId) =>
-    runAction(
-      () => api.patch(`/api/v1/bookings/provider/${bookingId}/start-service`),
-      "✅ Job Started Successfully",
-      "Failed to start job"
-    );
+  /* =======================================================
+     START TRAVEL
+  ======================================================= */
 
-  const handleStartTravel = (bookingId) =>
-    runAction(
-      () => api.patch(`/api/v1/bookings/provider/${bookingId}/start-travel`),
-      "🚗 On the way to location",
+  const handleStartTravel = async (bookingId) => {
+    if (!bookingId) return;
+
+    await runAction(
+      () =>
+        api.patch(
+          `/api/v1/bookings/provider/${bookingId}/start-travel`
+        ),
+      "You are on the way to the customer!",
       "Failed to update travel status",
       "info"
     );
+  };
 
-  const openCompletionDialog = (bookingId, estimatedAmount) => {
+  /* =======================================================
+     START JOB
+  ======================================================= */
+
+  const handleStart = async (bookingId) => {
+    if (!bookingId) return;
+
+    await runAction(
+      () =>
+        api.patch(
+          `/api/v1/bookings/provider/${bookingId}/start-service`
+        ),
+      "Job Started Successfully",
+      "Failed to start job"
+    );
+  };
+
+  /* =======================================================
+     COMPLETION DIALOG
+  ======================================================= */
+
+  const openCompletionDialog = (
+    bookingId,
+    estimatedAmount
+  ) => {
     setCompletionData({
       notes: "",
-      finalAmount: estimatedAmount || 0,
+      finalAmount: getAmount(estimatedAmount),
       bookingId,
     });
+
     setCompletionDialogOpen(true);
   };
 
+  /* =======================================================
+     COMPLETE JOB
+  ======================================================= */
+
   const handleComplete = async () => {
     if (!completionData.bookingId) {
-      showSnackbar("No booking selected", "error");
+      showSnackbar(
+        "No booking selected.",
+        "error"
+      );
+
       return;
     }
 
-    if (completionData.finalAmount <= 0) {
-      showSnackbar("Please enter a valid final amount greater than 0", "warning");
-      return;
-    }
-
-    const ok = await runAction(
-      () =>
-        api.patch(`/api/v1/bookings/provider/${completionData.bookingId}/complete`, {
-          notes: completionData.notes,
-          finalAmount: completionData.finalAmount,
-        }),
-      "✅ Job Completed! Waiting for customer confirmation",
-      "Failed to complete job"
+    const finalAmount = getAmount(
+      completionData.finalAmount
     );
 
-    if (ok) {
-      setCompletionDialogOpen(false);
-      setCompletionData({ notes: "", finalAmount: 0, bookingId: null });
+    if (finalAmount <= 0) {
+      showSnackbar(
+        "Enter a valid final amount greater than zero.",
+        "warning"
+      );
+
+      return;
+    }
+
+    setCompleting(true);
+
+    try {
+      const ok = await runAction(
+        () =>
+          api.patch(
+            `/api/v1/bookings/provider/${completionData.bookingId}/complete`,
+            {
+              notes: completionData.notes.trim(),
+              finalAmount,
+            }
+          ),
+        "Job Completed! Waiting for customer confirmation.",
+        "Failed to complete job"
+      );
+
+      if (ok) {
+        setCompletionDialogOpen(false);
+
+        setCompletionData({
+          notes: "",
+          finalAmount: 0,
+          bookingId: null,
+        });
+      }
+    } finally {
+      setCompleting(false);
     }
   };
+
+  /* =======================================================
+     CHAT
+  ======================================================= */
 
   const handleOpenChat = (booking) => {
     setSelectedBookingForChat(booking);
     setIsChatOpen(true);
   };
 
+  /* =======================================================
+     DETAILS
+  ======================================================= */
+
   const handleViewDetails = (booking) => {
     setSelectedBookingForDetails(booking);
     setDetailsModalOpen(true);
   };
 
+  /* =======================================================
+     LOGOUT
+  ======================================================= */
+
   const handleLogout = useCallback(() => {
-    // ✅ FIX: localStorage.clear() kaadhla, logout() ch token vagaire saaf karto
     if (stompClient.current) {
       stompClient.current.deactivate();
       stompClient.current = null;
     }
+
     logout();
+
     navigate("/login");
   }, [logout, navigate]);
 
+  /* =======================================================
+     GOOGLE MAP DIRECTIONS
+  ======================================================= */
+
   const handleGetDirections = (address) => {
     if (!address) return;
+
+    const url =
+      `https://www.google.com/maps/search/?api=1&query=${
+        encodeURIComponent(address)
+      }`;
+
     window.open(
-      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`,
-      "_blank"
+      url,
+      "_blank",
+      "noopener,noreferrer"
     );
   };
 
-  // ==========================================================
-  // ACCESS DENIED RENDER
-  // ==========================================================
+  /* =======================================================
+     ACCESS DENIED
+  ======================================================= */
+
   if (!isAuthorized && roleCheckDone) {
     return (
-      <Box sx={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", bgcolor: "#f8fafc", p: 3 }}>
-        <Paper sx={{ maxWidth: 500, width: "100%", p: 4, borderRadius: 4, textAlign: "center" }}>
-          <Avatar sx={{ width: 80, height: 80, bgcolor: "#fee2e2", mx: "auto", mb: 2 }}>
-            <FaExclamationTriangle size={40} color="#dc2626" />
+      <Box
+        sx={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          bgcolor: themeColors.bg,
+          p: 3,
+        }}
+      >
+        <Paper
+          sx={{
+            maxWidth: 500,
+            width: "100%",
+            p: 4,
+            borderRadius: 4,
+            textAlign: "center",
+          }}
+        >
+          <Avatar
+            sx={{
+              width: 80,
+              height: 80,
+              bgcolor: "#fee2e2",
+              mx: "auto",
+              mb: 2,
+            }}
+          >
+            <FaExclamationTriangle
+              size={40}
+              color="#dc2626"
+            />
           </Avatar>
-          <Typography variant="h5" fontWeight={700} color="#1e293b" gutterBottom>
+
+          <Typography
+            variant="h5"
+            fontWeight={700}
+            color="#1e293b"
+            gutterBottom
+          >
             Access Denied
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ mb: 2 }}
+          >
             You don't have permission to access this page.
           </Typography>
-          <Alert severity="error" sx={{ mb: 3, textAlign: "left", borderRadius: 2 }}>
-            <AlertTitle component="div">Role Mismatch</AlertTitle>
-            <Typography variant="body2" component="div">
-              <strong>Your Role:</strong> {user?.role || "Unknown"}
+
+          <Alert
+            severity="error"
+            sx={{
+              mb: 3,
+              textAlign: "left",
+              borderRadius: 2,
+            }}
+          >
+            <AlertTitle>Role Mismatch</AlertTitle>
+
+            <Typography variant="body2">
+              <strong>Your Role:</strong>{" "}
+              {user?.role || "Unknown"}
             </Typography>
-            <Typography variant="body2" component="div">
-              <strong>Required Role:</strong> Service Provider
+
+            <Typography variant="body2">
+              <strong>Required Role:</strong>{" "}
+              Service Provider
             </Typography>
           </Alert>
+
           <Stack spacing={2}>
-            <Button fullWidth variant="contained" onClick={() => navigate("/")} sx={{ bgcolor: "#6366f1" }}>
+            <Button
+              fullWidth
+              variant="contained"
+              onClick={() => navigate("/")}
+              sx={{ bgcolor: themeColors.primary }}
+            >
               Go to Home
             </Button>
-            <Button fullWidth variant="outlined" onClick={handleLogout}>
+
+            <Button
+              fullWidth
+              variant="outlined"
+              onClick={handleLogout}
+            >
               Logout & Switch Account
             </Button>
           </Stack>
@@ -765,10 +1641,11 @@ const ProviderDashboard = () => {
     );
   }
 
-  // ==========================================================
-  // LOADING STATE
-  // ==========================================================
-  if (loading) {
+  /* =======================================================
+     LOADING
+  ======================================================= */
+
+  if (!roleCheckDone || loading) {
     return (
       <Box
         sx={{
@@ -781,56 +1658,126 @@ const ProviderDashboard = () => {
           gap: 2,
         }}
       >
-        {/* ✅ FIX: size sx madhe chalat nahi, prop mhanun dya */}
-        <CircularProgress size={60} sx={{ color: themeColors.primary }} />
-        <Typography color="text.secondary">Loading your dashboard...</Typography>
-        <LinearProgress sx={{ width: 200, height: 6, borderRadius: 3 }} />
+        <CircularProgress
+          size={60}
+          sx={{ color: themeColors.primary }}
+        />
+
+        <Typography color="text.secondary">
+          Loading your dashboard...
+        </Typography>
+
+        <LinearProgress
+          sx={{
+            width: 200,
+            height: 6,
+            borderRadius: 3,
+          }}
+        />
       </Box>
     );
   }
 
-  // ==========================================================
-  // NO PROFILE STATE
-  // ==========================================================
+  /* =======================================================
+     NO PROFILE
+  ======================================================= */
+
   if (!profile) {
     return (
-      <Box sx={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", bgcolor: "#f8fafc", p: 3 }}>
+      <Box
+        sx={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          bgcolor: themeColors.bg,
+          p: 3,
+        }}
+      >
         <Container maxWidth="md">
-          <Paper sx={{ p: 4, borderRadius: 4, textAlign: "center" }}>
-            <Avatar sx={{ width: 80, height: 80, bgcolor: "#6366f1", mx: "auto", mb: 2 }}>
+          <Paper
+            sx={{
+              p: 4,
+              borderRadius: 4,
+              textAlign: "center",
+            }}
+          >
+            <Avatar
+              sx={{
+                width: 80,
+                height: 80,
+                bgcolor: themeColors.primary,
+                mx: "auto",
+                mb: 2,
+              }}
+            >
               <FaTools size={40} color="white" />
             </Avatar>
-            <Typography variant="h5" sx={{ fontWeight: 700, color: "#1e293b", mb: 2 }}>
+
+            <Typography
+              variant="h5"
+              fontWeight={700}
+              color="#1e293b"
+              mb={2}
+            >
               No Provider Profile Found
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-              You haven't created your provider profile yet. Complete your profile to start accepting jobs.
+
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              mb={3}
+            >
+              You haven't created your provider profile yet.
+              Complete your profile to start accepting jobs.
             </Typography>
-            <Alert severity="info" sx={{ mb: 3, textAlign: "left", borderRadius: 2 }}>
-              <AlertTitle component="div">What's Next?</AlertTitle>
-              <Typography variant="body2" component="div">
-                Create your provider profile with:
-                <ul style={{ margin: "8px 0", paddingLeft: 20 }}>
-                  <li>Your professional information</li>
-                  <li>Service offerings and pricing</li>
-                  <li>Location and service area</li>
-                </ul>
-              </Typography>
+
+            <Alert
+              severity="info"
+              sx={{
+                mb: 3,
+                textAlign: "left",
+                borderRadius: 2,
+              }}
+            >
+              <AlertTitle>What's Next?</AlertTitle>
+
+              Create your provider profile with:
+
+              <ul>
+                <li>Professional information</li>
+                <li>Service offerings and pricing</li>
+                <li>Location and service area</li>
+              </ul>
             </Alert>
-            <Stack direction="row" spacing={2} justifyContent="center" flexWrap="wrap">
+
+            <Stack
+              direction="row"
+              spacing={2}
+              justifyContent="center"
+              flexWrap="wrap"
+            >
               <Button
                 variant="contained"
-                onClick={() => navigate("/provider/create-profile")}
+                onClick={() =>
+                  navigate("/provider/create-profile")
+                }
                 startIcon={<FaPlusCircle />}
-                sx={{ bgcolor: "#6366f1", "&:hover": { bgcolor: "#4f46e5" }, textTransform: "none", borderRadius: 2, py: 1.5, px: 4 }}
+                sx={{
+                  bgcolor: themeColors.primary,
+                  textTransform: "none",
+                  borderRadius: 2,
+                  py: 1.5,
+                  px: 4,
+                }}
               >
                 Create Provider Profile
               </Button>
+
               <Button
                 variant="outlined"
                 onClick={handleLogout}
                 startIcon={<FaSignOutAlt />}
-                sx={{ textTransform: "none", borderRadius: 2, py: 1.5, px: 4 }}
               >
                 Logout
               </Button>
@@ -841,23 +1788,40 @@ const ProviderDashboard = () => {
     );
   }
 
-  // ==========================================================
-  // MAIN UI
-  // ==========================================================
+  /* =======================================================
+     MAIN DASHBOARD UI
+  ======================================================= */
+
   return (
-    <Box p={{ xs: 2, md: 4 }} bgcolor={themeColors.bg} minHeight="100vh">
+    <Box
+      p={{ xs: 2, md: 4 }}
+      bgcolor={themeColors.bg}
+      minHeight="100vh"
+    >
       {/* HEADER */}
+
       <Paper
         sx={{
           p: 3,
           mb: 4,
           borderRadius: "20px",
-          background: `linear-gradient(135deg, ${themeColors.dark} 0%, ${themeColors.primary} 100%)`,
+          background:
+            `linear-gradient(135deg, ${themeColors.dark} 0%, ${themeColors.primary} 100%)`,
           color: "white",
         }}
       >
-        <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={2}>
-          <Box display="flex" alignItems="center" gap={2}>
+        <Box
+          display="flex"
+          justifyContent="space-between"
+          alignItems="center"
+          flexWrap="wrap"
+          gap={2}
+        >
+          <Box
+            display="flex"
+            alignItems="center"
+            gap={2}
+          >
             <Avatar
               sx={{
                 width: 60,
@@ -867,345 +1831,865 @@ const ProviderDashboard = () => {
                 fontSize: 24,
               }}
             >
-              {profile?.fullName?.charAt(0) || <FaUser />}
+              {profile?.fullName?.charAt(0) || (
+                <FaUser />
+              )}
             </Avatar>
+
             <Box>
-              <Typography variant="h4" fontWeight="900">
+              <Typography
+                variant="h4"
+                fontWeight={900}
+              >
                 Welcome, {profile?.fullName || "Provider"}!
               </Typography>
+
               <Typography sx={{ opacity: 0.9 }}>
-                {profile?.serviceType || profile?.specialization || "Service Provider"} • ⭐ {stats.rating} Rating • {stats.totalBookings} Bookings
+                {profile?.serviceType ||
+                  profile?.specialization ||
+                  "Service Provider"}{" "}
+                • ⭐ {stats.rating} Rating •{" "}
+                {stats.totalBookings} Bookings
               </Typography>
             </Box>
           </Box>
 
-          <Stack direction="row" spacing={2}>
+          <Stack
+            direction="row"
+            spacing={2}
+            flexWrap="wrap"
+          >
             <Button
               variant="contained"
-              sx={{ bgcolor: "rgba(255,255,255,0.2)", "&:hover": { bgcolor: "rgba(255,255,255,0.3)" } }}
-              startIcon={refreshing ? <CircularProgress size={20} color="inherit" /> : <FaSync />}
-              onClick={() => loadDashboard(true)}
               disabled={refreshing}
+              sx={{
+                bgcolor: "rgba(255,255,255,0.2)",
+                "&:hover": {
+                  bgcolor: "rgba(255,255,255,0.3)",
+                },
+              }}
+              startIcon={
+                refreshing ? (
+                  <CircularProgress
+                    size={20}
+                    color="inherit"
+                  />
+                ) : (
+                  <FaSync />
+                )
+              }
+              onClick={() => loadDashboard(true)}
             >
               {refreshing ? "Refreshing..." : "Refresh"}
             </Button>
 
             <Button
               variant="contained"
-              sx={{ bgcolor: "rgba(255,255,255,0.2)", "&:hover": { bgcolor: "rgba(255,255,255,0.3)" } }}
+              sx={{
+                bgcolor: "rgba(255,255,255,0.2)",
+                "&:hover": {
+                  bgcolor: "rgba(255,255,255,0.3)",
+                },
+              }}
               startIcon={<FaUser />}
-              onClick={() => navigate("/provider/profile")}
+              onClick={() =>
+                navigate("/provider/profile")
+              }
             >
               Profile
             </Button>
 
-            <IconButton sx={{ color: "white", bgcolor: "rgba(255,255,255,0.2)" }} onClick={handleLogout}>
+            <IconButton
+              sx={{
+                color: "white",
+                bgcolor: "rgba(255,255,255,0.2)",
+              }}
+              onClick={handleLogout}
+            >
               <FaSignOutAlt />
             </IconButton>
           </Stack>
         </Box>
 
-        {/* Quick Stats Row */}
+        {/* QUICK STATS */}
+
         <Grid container spacing={3} mt={2}>
           <Grid item xs={6} md={3}>
-            <Box>
-              <Typography variant="body2" sx={{ opacity: 0.8 }}>Today's Earnings</Typography>
-              <Typography variant="h6" fontWeight="800">₹{stats.todayEarnings.toFixed(2)}</Typography>
-            </Box>
+            <Typography variant="body2" sx={{ opacity: 0.8 }}>
+              Today's Earnings
+            </Typography>
+
+            <Typography variant="h6" fontWeight={800}>
+              ₹{stats.todayEarnings.toFixed(2)}
+            </Typography>
           </Grid>
+
           <Grid item xs={6} md={3}>
-            <Box>
-              <Typography variant="body2" sx={{ opacity: 0.8 }}>Active Jobs</Typography>
-              <Typography variant="h6" fontWeight="800">{stats.activeJobs}</Typography>
-            </Box>
+            <Typography variant="body2" sx={{ opacity: 0.8 }}>
+              Active Jobs
+            </Typography>
+
+            <Typography variant="h6" fontWeight={800}>
+              {stats.activeJobs}
+            </Typography>
           </Grid>
+
           <Grid item xs={6} md={3}>
-            <Box>
-              <Typography variant="body2" sx={{ opacity: 0.8 }}>Completion Rate</Typography>
-              <Typography variant="h6" fontWeight="800">{stats.completionRate}%</Typography>
-            </Box>
+            <Typography variant="body2" sx={{ opacity: 0.8 }}>
+              Completion Rate
+            </Typography>
+
+            <Typography variant="h6" fontWeight={800}>
+              {stats.completionRate}%
+            </Typography>
           </Grid>
+
           <Grid item xs={6} md={3}>
-            <Box>
-              <Typography variant="body2" sx={{ opacity: 0.8 }}>Pending Amount</Typography>
-              <Typography variant="h6" fontWeight="800">₹{stats.pendingAmount.toFixed(2)}</Typography>
-            </Box>
+            <Typography variant="body2" sx={{ opacity: 0.8 }}>
+              Pending Amount
+            </Typography>
+
+            <Typography variant="h6" fontWeight={800}>
+              ₹{stats.pendingAmount.toFixed(2)}
+            </Typography>
           </Grid>
         </Grid>
       </Paper>
 
       {/* FILTERS AND TABS */}
-      <Paper sx={{ p: 2, mb: 3, borderRadius: "16px" }}>
-        <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={2}>
-          <Tabs value={tabValue} onChange={(e, v) => setTabValue(v)}>
+
+      <Paper
+        sx={{
+          p: 2,
+          mb: 3,
+          borderRadius: "16px",
+        }}
+      >
+        <Box
+          display="flex"
+          justifyContent="space-between"
+          alignItems="center"
+          flexWrap="wrap"
+          gap={2}
+        >
+          <Tabs
+            value={tabValue}
+            onChange={(event, value) =>
+              setTabValue(value)
+            }
+            variant="scrollable"
+            scrollButtons="auto"
+          >
             <Tab
               label={
-                <Badge badgeContent={newCount} color="warning">
+                <Badge
+                  badgeContent={newCount}
+                  color="warning"
+                >
                   New Requests
                 </Badge>
               }
             />
+
             <Tab
               label={
-                <Badge badgeContent={activeCount} color="primary">
+                <Badge
+                  badgeContent={activeCount}
+                  color="primary"
+                >
                   Active Jobs
                 </Badge>
               }
             />
+
             <Tab label="History" />
           </Tabs>
 
-          <Box display="flex" gap={1}>
+          <Box
+            display="flex"
+            gap={1}
+            alignItems="center"
+          >
             <TextField
               size="small"
               placeholder="Search customer, address, service..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              sx={{ minWidth: 200 }}
+              onChange={(event) =>
+                setSearchQuery(event.target.value)
+              }
+              sx={{
+                minWidth: {
+                  xs: 180,
+                  sm: 260,
+                },
+              }}
             />
-            <IconButton onClick={(e) => setAnchorEl(e.currentTarget)}>
+
+            <IconButton
+              onClick={(event) =>
+                setAnchorEl(event.currentTarget)
+              }
+            >
               <FaFilter />
             </IconButton>
           </Box>
         </Box>
       </Paper>
 
-      {/* FILTER MENU */}
-      <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={() => setAnchorEl(null)}>
+      {/* SORT MENU */}
+
+      <Menu
+        anchorEl={anchorEl}
+        open={Boolean(anchorEl)}
+        onClose={() => setAnchorEl(null)}
+      >
         <MenuItem disabled>
-          <ListItemIcon><FaSort /></ListItemIcon>
+          <ListItemIcon>
+            <FaSort />
+          </ListItemIcon>
+
           <ListItemText primary="Sort By" />
         </MenuItem>
-        <MenuItem onClick={() => { setSortBy("scheduledAt"); setAnchorEl(null); }}>
-          <ListItemIcon><FaCalendarDay /></ListItemIcon><ListItemText primary="Date & Time" />
+
+        <MenuItem
+          onClick={() => {
+            setSortBy("scheduledAt");
+            setAnchorEl(null);
+          }}
+        >
+          <ListItemIcon>
+            <FaCalendarDay />
+          </ListItemIcon>
+
+          <ListItemText primary="Date & Time" />
         </MenuItem>
-        <MenuItem onClick={() => { setSortBy("customerName"); setAnchorEl(null); }}>
-          <ListItemIcon><FaUser /></ListItemIcon><ListItemText primary="Customer Name" />
+
+        <MenuItem
+          onClick={() => {
+            setSortBy("customerName");
+            setAnchorEl(null);
+          }}
+        >
+          <ListItemIcon>
+            <FaUser />
+          </ListItemIcon>
+
+          <ListItemText primary="Customer Name" />
         </MenuItem>
-        <MenuItem onClick={() => { setSortBy("totalAmount"); setAnchorEl(null); }}>
-          <ListItemIcon><FaRupeeSign /></ListItemIcon><ListItemText primary="Amount" />
+
+        <MenuItem
+          onClick={() => {
+            setSortBy("totalAmount");
+            setAnchorEl(null);
+          }}
+        >
+          <ListItemIcon>
+            <FaRupeeSign />
+          </ListItemIcon>
+
+          <ListItemText primary="Amount" />
         </MenuItem>
-        <MenuItem onClick={() => { setSortBy("status"); setAnchorEl(null); }}>
-          <ListItemIcon><FaInfoCircle /></ListItemIcon><ListItemText primary="Status" />
+
+        <MenuItem
+          onClick={() => {
+            setSortBy("status");
+            setAnchorEl(null);
+          }}
+        >
+          <ListItemIcon>
+            <FaInfoCircle />
+          </ListItemIcon>
+
+          <ListItemText primary="Status" />
         </MenuItem>
+
         <Divider />
-        <MenuItem onClick={() => { setSortDirection(sortDirection === "asc" ? "desc" : "asc"); setAnchorEl(null); }}>
-          <ListItemIcon>{sortDirection === "asc" ? "↑" : "↓"}</ListItemIcon>
-          <ListItemText primary={sortDirection === "asc" ? "Ascending" : "Descending"} />
+
+        <MenuItem
+          onClick={() => {
+            setSortDirection(
+              sortDirection === "asc"
+                ? "desc"
+                : "asc"
+            );
+
+            setAnchorEl(null);
+          }}
+        >
+          <ListItemIcon>
+            {sortDirection === "asc" ? "↑" : "↓"}
+          </ListItemIcon>
+
+          <ListItemText
+            primary={
+              sortDirection === "asc"
+                ? "Ascending"
+                : "Descending"
+            }
+          />
         </MenuItem>
       </Menu>
 
       {/* BOOKINGS LIST */}
+
       {filteredBookings.length === 0 ? (
-        <Paper sx={{ p: 6, textAlign: "center", borderRadius: "20px" }}>
-          <Box fontSize={48} mb={2}>📭</Box>
-          <Typography variant="h6" mt={2} color="text.secondary">No bookings found</Typography>
+        <Paper
+          sx={{
+            p: 6,
+            textAlign: "center",
+            borderRadius: "20px",
+          }}
+        >
+          <Box fontSize={48} mb={2}>
+            📭
+          </Box>
+
+          <Typography
+            variant="h6"
+            mt={2}
+            color="text.secondary"
+          >
+            No bookings found
+          </Typography>
+
           <Typography color="text.secondary">
-            {tabValue === 0 ? "No new booking requests" : tabValue === 1 ? "No active jobs" : "No booking history"}
+            {tabValue === 0
+              ? "No new booking requests"
+              : tabValue === 1
+              ? "No active jobs"
+              : "No booking history"}
           </Typography>
         </Paper>
       ) : (
         <Fade in>
           <Box>
-            {filteredBookings
-              .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-              .map((booking) => {
-                const meta = getStatusMeta(booking.status);
-                const status = booking.status?.toUpperCase();
-                const timeRemaining = getTimeRemaining(booking.scheduledAt);
-                const bookingId = booking.bookingId || booking.id;
-                const isFinished = HISTORY_STATUSES.includes(status);
+            {paginatedBookings.map((booking) => {
+              const meta = getStatusMeta(
+                booking.status
+              );
 
-                return (
-                  <Grow in key={bookingId}>
-                    <Card sx={cardStyle(meta.color)}>
-                      <LinearProgress
-                        variant="determinate"
-                        value={meta.progress}
-                        sx={{ height: 4, bgcolor: themeColors.lightGray, "& .MuiLinearProgress-bar": { bgcolor: meta.color } }}
-                      />
+              const status = String(
+                booking.status || ""
+              ).toUpperCase();
 
-                      <CardContent sx={{ p: 3 }}>
-                        <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={2}>
-                          <Box display="flex" alignItems="center" gap={2}>
-                            <Avatar sx={{ bgcolor: meta.color, color: "white" }}>{meta.icon}</Avatar>
-                            <Box>
-                              <Typography variant="h6" fontWeight="900">{booking.customerName || "Customer"}</Typography>
-                              <Box display="flex" alignItems="center" gap={1} flexWrap="wrap">
-                                <Chip size="small" label={meta.label} sx={{ bgcolor: meta.color, color: "white", fontWeight: 600 }} />
-                                {/* ✅ FIX: bookingId number asla tari crash nahi */}
-                                <Typography variant="caption" color="text.secondary">
-                                  ID: {String(bookingId).substring(0, 8)}...
-                                </Typography>
-                              </Box>
+              const timeRemaining =
+                getTimeRemaining(
+                  booking.scheduledAt
+                );
+
+              const bookingId =
+                getBookingId(booking);
+
+              const isFinished =
+                HISTORY_STATUSES.includes(status);
+
+              return (
+                <Grow
+                  in
+                  key={getBookingKey(booking)}
+                >
+                  <Card sx={cardStyle(meta.color)}>
+                    <LinearProgress
+                      variant="determinate"
+                      value={meta.progress}
+                      sx={{
+                        height: 4,
+                        bgcolor: themeColors.lightGray,
+                        "& .MuiLinearProgress-bar": {
+                          bgcolor: meta.color,
+                        },
+                      }}
+                    />
+
+                    <CardContent sx={{ p: 3 }}>
+                      {/* BOOKING HEADER */}
+
+                      <Box
+                        display="flex"
+                        justifyContent="space-between"
+                        alignItems="flex-start"
+                        mb={2}
+                      >
+                        <Box
+                          display="flex"
+                          alignItems="center"
+                          gap={2}
+                        >
+                          <Avatar
+                            sx={{
+                              bgcolor: meta.color,
+                              color: "white",
+                            }}
+                          >
+                            {meta.icon}
+                          </Avatar>
+
+                          <Box>
+                            <Typography
+                              variant="h6"
+                              fontWeight={900}
+                            >
+                              {booking.customerName ||
+                                "Customer"}
+                            </Typography>
+
+                            <Box
+                              display="flex"
+                              alignItems="center"
+                              gap={1}
+                              flexWrap="wrap"
+                            >
+                              <Chip
+                                size="small"
+                                label={meta.label}
+                                sx={{
+                                  bgcolor: meta.color,
+                                  color: "white",
+                                  fontWeight: 600,
+                                }}
+                              />
+
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                              >
+                                ID:{" "}
+                                {String(
+                                  bookingId || ""
+                                ).substring(0, 8)}
+                                ...
+                              </Typography>
                             </Box>
                           </Box>
-                          <IconButton onClick={() => handleViewDetails(booking)}><FaEllipsisV /></IconButton>
                         </Box>
 
-                        <Grid container spacing={2} mb={2}>
-                          <Grid item xs={12} sm={6}>
-                            <Box display="flex" alignItems="center" gap={1}>
-                              <FaTools color={themeColors.primary} />
-                              <Typography variant="body2">
-                                <strong>Service:</strong> {booking.serviceType || "Not specified"}
-                              </Typography>
-                            </Box>
-                          </Grid>
-                          <Grid item xs={12} sm={6}>
-                            <Box display="flex" alignItems="center" gap={1} flexWrap="wrap">
-                              <FaClock color={themeColors.warning} />
-                              <Typography variant="body2">
-                                <strong>Scheduled:</strong> {formatDateTime(booking.scheduledAt || booking.createdAt)}
-                              </Typography>
-                              {timeRemaining && !isFinished && (
-                                <Chip size="small" label={timeRemaining} color={timeRemaining === "Overdue" ? "error" : "default"} variant="outlined" />
-                              )}
-                            </Box>
-                          </Grid>
+                        <IconButton
+                          onClick={() =>
+                            handleViewDetails(booking)
+                          }
+                        >
+                          <FaEllipsisV />
+                        </IconButton>
+                      </Box>
+
+                      {/* SERVICE AND SCHEDULE */}
+
+                      <Grid
+                        container
+                        spacing={2}
+                        mb={2}
+                      >
+                        <Grid item xs={12} sm={6}>
+                          <Box
+                            display="flex"
+                            alignItems="center"
+                            gap={1}
+                          >
+                            <FaTools
+                              color={themeColors.primary}
+                            />
+
+                            <Typography variant="body2">
+                              <strong>Service:</strong>{" "}
+                              {booking.serviceType ||
+                                "Not specified"}
+                            </Typography>
+                          </Box>
                         </Grid>
 
-                        {booking.scheduledAt && !isFinished && (
-                          <Box mb={2}><SLATimer scheduledAt={booking.scheduledAt} /></Box>
-                        )}
+                        <Grid item xs={12} sm={6}>
+                          <Box
+                            display="flex"
+                            alignItems="center"
+                            gap={1}
+                            flexWrap="wrap"
+                          >
+                            <FaClock
+                              color={themeColors.warning}
+                            />
 
-                        {booking.address && (
-                          <Box display="flex" alignItems="center" gap={1} mb={2} p={1.5} bgcolor={themeColors.lightGray} borderRadius="12px">
-                            <FaMapMarkerAlt color={themeColors.danger} />
-                            <Typography variant="body2" flex={1}>{booking.address}</Typography>
-                            <Tooltip title="Get Directions">
-                              <IconButton size="small" onClick={() => handleGetDirections(booking.address)}>
-                                <FaExternalLinkAlt size={12} />
-                              </IconButton>
-                            </Tooltip>
+                            <Typography variant="body2">
+                              <strong>Scheduled:</strong>{" "}
+                              {formatDateTime(
+                                booking.scheduledAt ||
+                                  booking.createdAt
+                              )}
+                            </Typography>
+
+                            {timeRemaining &&
+                              !isFinished && (
+                                <Chip
+                                  size="small"
+                                  label={timeRemaining}
+                                  color={
+                                    timeRemaining ===
+                                    "Overdue"
+                                      ? "error"
+                                      : "default"
+                                  }
+                                  variant="outlined"
+                                />
+                              )}
+                          </Box>
+                        </Grid>
+                      </Grid>
+
+                      {/* SLA TIMER */}
+
+                      {booking.scheduledAt &&
+                        !isFinished && (
+                          <Box mb={2}>
+                            <SLATimer
+                              scheduledAt={
+                                booking.scheduledAt
+                              }
+                            />
                           </Box>
                         )}
 
-                        {(booking.customerPhone || booking.customerEmail) && (
-                          <Box display="flex" gap={2} mb={2} flexWrap="wrap">
-                            {booking.customerPhone && (
-                              <Chip
-                                icon={<FaPhone />}
-                                label={booking.customerPhone}
-                                variant="outlined"
-                                size="small"
-                                onClick={() => window.open(`tel:${booking.customerPhone}`)}
-                                clickable
+                      {/* ADDRESS */}
+
+                      {booking.address && (
+                        <Box
+                          display="flex"
+                          alignItems="center"
+                          gap={1}
+                          mb={2}
+                          p={1.5}
+                          bgcolor={themeColors.lightGray}
+                          borderRadius="12px"
+                        >
+                          <FaMapMarkerAlt
+                            color={themeColors.danger}
+                          />
+
+                          <Typography
+                            variant="body2"
+                            flex={1}
+                          >
+                            {booking.address}
+                          </Typography>
+
+                          <Tooltip title="Get Directions">
+                            <IconButton
+                              size="small"
+                              onClick={() =>
+                                handleGetDirections(
+                                  booking.address
+                                )
+                              }
+                            >
+                              <FaExternalLinkAlt
+                                size={12}
                               />
-                            )}
-                            {booking.customerEmail && (
-                              <Chip
-                                icon={<FaEnvelope />}
-                                label={booking.customerEmail}
-                                variant="outlined"
-                                size="small"
-                                onClick={() => window.open(`mailto:${booking.customerEmail}`)}
-                                clickable
-                              />
-                            )}
-                          </Box>
-                        )}
+                            </IconButton>
+                          </Tooltip>
+                        </Box>
+                      )}
 
-                        {booking.totalAmount > 0 && (
-                          <Box display="flex" justifyContent="flex-end" mb={1}>
-                            <Chip icon={<FaRupeeSign />} label={`₹${booking.totalAmount}`} color="success" variant="filled" />
-                          </Box>
-                        )}
+                      {/* CUSTOMER CONTACT */}
 
-                        <Box display="flex" gap={2} flexWrap="wrap" mt={2}>
-                          {NEW_STATUSES.includes(status) && (
-                            <>
-                              <Button variant="contained" color="success" onClick={() => handleAccept(bookingId)} startIcon={<FaCheckCircle />}>
-                                Accept
-                              </Button>
-                              <Button
-                                variant="outlined"
-                                color="error"
-                                onClick={() => {
-                                  setRejectingBookingId(bookingId);
-                                  setRejectionDialogOpen(true);
-                                }}
-                                startIcon={<FaTimesCircle />}
-                              >
-                                Reject
-                              </Button>
-                            </>
+                      {(booking.customerPhone ||
+                        booking.customerEmail) && (
+                        <Box
+                          display="flex"
+                          gap={2}
+                          mb={2}
+                          flexWrap="wrap"
+                        >
+                          {booking.customerPhone && (
+                            <Chip
+                              icon={<FaPhone />}
+                              label={
+                                booking.customerPhone
+                              }
+                              variant="outlined"
+                              size="small"
+                              onClick={() =>
+                                window.open(
+                                  `tel:${booking.customerPhone}`
+                                )
+                              }
+                              clickable
+                            />
                           )}
 
-                          {status === "ACCEPTED" && (
-                            <>
-                              <Button variant="contained" color="primary" onClick={() => handleStartTravel(bookingId)} startIcon={<FaMapMarkerAlt />}>
-                                Start Travel
-                              </Button>
-                              <Button variant="contained" color="success" onClick={() => handleStart(bookingId)} startIcon={<FaPlay />}>
-                                Start Job
-                              </Button>
-                            </>
+                          {booking.customerEmail && (
+                            <Chip
+                              icon={<FaEnvelope />}
+                              label={
+                                booking.customerEmail
+                              }
+                              variant="outlined"
+                              size="small"
+                              onClick={() =>
+                                window.open(
+                                  `mailto:${booking.customerEmail}`
+                                )
+                              }
+                              clickable
+                            />
                           )}
+                        </Box>
+                      )}
 
-                          {status === "PROVIDER_STARTED" && (
-                            <Button variant="contained" color="success" onClick={() => handleStart(bookingId)} startIcon={<FaPlay />}>
-                              Start Job
-                            </Button>
-                          )}
+                      {/* AMOUNT */}
 
-                          {status === "STARTED" && (
+                      {getAmount(
+                        booking.totalAmount
+                      ) > 0 && (
+                        <Box
+                          display="flex"
+                          justifyContent="flex-end"
+                          mb={1}
+                        >
+                          <Chip
+                            icon={<FaRupeeSign />}
+                            label={`₹${getAmount(
+                              booking.totalAmount
+                            ).toFixed(2)}`}
+                            color="success"
+                            variant="filled"
+                          />
+                        </Box>
+                      )}
+
+                      {/* ACTION BUTTONS */}
+
+                      <Box
+                        display="flex"
+                        gap={2}
+                        flexWrap="wrap"
+                        mt={2}
+                      >
+                        {/* ACCEPT AND REJECT */}
+
+                        {NEW_STATUSES.includes(
+                          status
+                        ) && (
+                          <>
                             <Button
                               variant="contained"
                               color="success"
-                              onClick={() => openCompletionDialog(bookingId, booking.totalAmount || booking.serviceCharge)}
-                              startIcon={<FaCheckCircle />}
+                              onClick={() =>
+                                handleAccept(bookingId)
+                              }
+                              startIcon={
+                                <FaCheckCircle />
+                              }
                             >
-                              Complete Job
+                              Accept
                             </Button>
-                          )}
 
-                          {status === "COMPLETED_BY_PROVIDER" && (
-                            <Chip icon={<FaClock />} label="Awaiting Customer Confirmation" color="warning" sx={{ height: 36 }} />
-                          )}
+                            <Button
+                              variant="outlined"
+                              color="error"
+                              onClick={() => {
+                                setRejectingBookingId(
+                                  bookingId
+                                );
 
-                          <Button variant="outlined" onClick={() => handleOpenChat(booking)} startIcon={<FaComments />}>
-                            Chat
-                          </Button>
-                          <Button variant="outlined" onClick={() => handleViewDetails(booking)} startIcon={<FaInfoCircle />}>
-                            Details
-                          </Button>
-                        </Box>
+                                setRejectionReason("");
 
-                        {booking.providerNotes && (
-                          <Box mt={2} p={1.5} bgcolor={themeColors.lightGray} borderRadius="8px">
-                            <Typography variant="caption" color="text.secondary">Your notes:</Typography>
-                            <Typography variant="body2">{booking.providerNotes}</Typography>
-                          </Box>
+                                setRejectionDialogOpen(
+                                  true
+                                );
+                              }}
+                              startIcon={
+                                <FaTimesCircle />
+                              }
+                            >
+                              Reject
+                            </Button>
+                          </>
                         )}
-                      </CardContent>
-                    </Card>
-                  </Grow>
-                );
-              })}
+
+                        {/* ACCEPTED */}
+
+                        {status === "ACCEPTED" && (
+                          <>
+                            <Button
+                              variant="contained"
+                              color="primary"
+                              onClick={() =>
+                                handleStartTravel(
+                                  bookingId
+                                )
+                              }
+                              startIcon={
+                                <FaMapMarkerAlt />
+                              }
+                            >
+                              Start Travel
+                            </Button>
+
+                            <Button
+                              variant="contained"
+                              color="success"
+                              onClick={() =>
+                                handleStart(bookingId)
+                              }
+                              startIcon={<FaPlay />}
+                            >
+                              Start Job
+                            </Button>
+                          </>
+                        )}
+
+                        {/* TRAVELING */}
+
+                        {status ===
+                          "PROVIDER_STARTED" && (
+                          <Button
+                            variant="contained"
+                            color="success"
+                            onClick={() =>
+                              handleStart(bookingId)
+                            }
+                            startIcon={<FaPlay />}
+                          >
+                            Start Job
+                          </Button>
+                        )}
+
+                        {/* STARTED */}
+
+                        {status === "STARTED" && (
+                          <Button
+                            variant="contained"
+                            color="success"
+                            onClick={() =>
+                              openCompletionDialog(
+                                bookingId,
+                                booking.totalAmount ||
+                                  booking.serviceCharge
+                              )
+                            }
+                            startIcon={
+                              <FaCheckCircle />
+                            }
+                          >
+                            Complete Job
+                          </Button>
+                        )}
+
+                        {/* COMPLETED BY PROVIDER */}
+
+                        {status ===
+                          "COMPLETED_BY_PROVIDER" && (
+                          <Chip
+                            icon={<FaClock />}
+                            label="Awaiting Customer Confirmation"
+                            color="warning"
+                            sx={{ height: 36 }}
+                          />
+                        )}
+
+                        {/* CHAT */}
+
+                        <Button
+                          variant="outlined"
+                          onClick={() =>
+                            handleOpenChat(booking)
+                          }
+                          startIcon={<FaComments />}
+                        >
+                          Chat
+                        </Button>
+
+                        {/* DETAILS */}
+
+                        <Button
+                          variant="outlined"
+                          onClick={() =>
+                            handleViewDetails(booking)
+                          }
+                          startIcon={<FaInfoCircle />}
+                        >
+                          Details
+                        </Button>
+                      </Box>
+
+                      {/* PROVIDER NOTES */}
+
+                      {booking.providerNotes && (
+                        <Box
+                          mt={2}
+                          p={1.5}
+                          bgcolor={themeColors.lightGray}
+                          borderRadius="8px"
+                        >
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                          >
+                            Your notes:
+                          </Typography>
+
+                          <Typography variant="body2">
+                            {booking.providerNotes}
+                          </Typography>
+                        </Box>
+                      )}
+                    </CardContent>
+                  </Card>
+                </Grow>
+              );
+            })}
           </Box>
         </Fade>
       )}
 
-      {/* Pagination */}
-      {filteredBookings.length > rowsPerPage && (
-        <TablePagination
-          component="div"
-          count={filteredBookings.length}
-          page={page}
-          onPageChange={(e, newPage) => setPage(newPage)}
-          rowsPerPage={rowsPerPage}
-          onRowsPerPageChange={(e) => {
-            setRowsPerPage(parseInt(e.target.value, 10));
-            setPage(0);
+      {/* =================================================
+          PAGINATION
+      ================================================= */}
+
+      {filteredBookings.length > 0 && (
+        <Paper
+          sx={{
+            mt: 2,
+            borderRadius: 2,
+            overflow: "hidden",
           }}
-          rowsPerPageOptions={[5, 10, 25, 50]}
-        />
+        >
+          <TablePagination
+            component="div"
+            count={filteredBookings.length}
+            page={page}
+            onPageChange={(event, newPage) =>
+              setPage(newPage)
+            }
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={(event) => {
+              setRowsPerPage(
+                parseInt(event.target.value, 10)
+              );
+
+              setPage(0);
+            }}
+            rowsPerPageOptions={[5, 10, 25, 50]}
+          />
+        </Paper>
       )}
 
-      {/* COMPLETION DIALOG */}
-      <Dialog open={completionDialogOpen} onClose={() => setCompletionDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Complete Job</DialogTitle>
+      {/* =================================================
+          COMPLETE JOB DIALOG
+      ================================================= */}
+
+      <Dialog
+        open={completionDialogOpen}
+        onClose={() => {
+          if (!completing) {
+            setCompletionDialogOpen(false);
+          }
+        }}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>
+          Complete Job
+        </DialogTitle>
+
         <DialogContent>
           <Stack spacing={3} mt={2}>
             <TextField
@@ -1213,32 +2697,103 @@ const ProviderDashboard = () => {
               type="number"
               fullWidth
               value={completionData.finalAmount}
-              onChange={(e) => setCompletionData({ ...completionData, finalAmount: parseFloat(e.target.value) || 0 })}
-              InputProps={{ startAdornment: <FaRupeeSign style={{ marginRight: 8, color: "#94a3b8" }} /> }}
+              onChange={(event) =>
+                setCompletionData((previous) => ({
+                  ...previous,
+                  finalAmount:
+                    event.target.value === ""
+                      ? ""
+                      : Number(event.target.value),
+                }))
+              }
+              inputProps={{
+                min: 0,
+                step: "0.01",
+              }}
+              InputProps={{
+                startAdornment: (
+                  <FaRupeeSign
+                    style={{
+                      marginRight: 8,
+                      color: "#94a3b8",
+                    }}
+                  />
+                ),
+              }}
               helperText="Enter the final amount for this job"
             />
+
             <TextField
               label="Work Notes (Optional)"
               multiline
               rows={3}
               fullWidth
               value={completionData.notes}
-              onChange={(e) => setCompletionData({ ...completionData, notes: e.target.value })}
+              onChange={(event) =>
+                setCompletionData((previous) => ({
+                  ...previous,
+                  notes: event.target.value,
+                }))
+              }
               placeholder="Describe the work done, parts used, etc."
             />
           </Stack>
         </DialogContent>
+
         <DialogActions>
-          <Button onClick={() => setCompletionDialogOpen(false)}>Cancel</Button>
-          <Button variant="contained" color="success" onClick={handleComplete} disabled={completionData.finalAmount <= 0}>
-            Complete Job
+          <Button
+            onClick={() =>
+              setCompletionDialogOpen(false)
+            }
+            disabled={completing}
+          >
+            Cancel
+          </Button>
+
+          <Button
+            variant="contained"
+            color="success"
+            onClick={handleComplete}
+            disabled={
+              completing ||
+              getAmount(completionData.finalAmount) <= 0
+            }
+            startIcon={
+              completing ? (
+                <CircularProgress
+                  size={18}
+                  color="inherit"
+                />
+              ) : (
+                <FaCheckCircle />
+              )
+            }
+          >
+            {completing
+              ? "Completing..."
+              : "Complete Job"}
           </Button>
         </DialogActions>
       </Dialog>
 
-      {/* REJECTION DIALOG */}
-      <Dialog open={rejectionDialogOpen} onClose={() => setRejectionDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Reject Booking</DialogTitle>
+      {/* =================================================
+          REJECTION DIALOG
+      ================================================= */}
+
+      <Dialog
+        open={rejectionDialogOpen}
+        onClose={() => {
+          if (!rejecting) {
+            setRejectionDialogOpen(false);
+          }
+        }}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>
+          Reject Booking
+        </DialogTitle>
+
         <DialogContent>
           <TextField
             label="Reason for Rejection"
@@ -1246,110 +2801,299 @@ const ProviderDashboard = () => {
             rows={3}
             fullWidth
             value={rejectionReason}
-            onChange={(e) => setRejectionReason(e.target.value)}
+            onChange={(event) =>
+              setRejectionReason(event.target.value)
+            }
             placeholder="Please provide a reason..."
             sx={{ mt: 2 }}
           />
         </DialogContent>
+
         <DialogActions>
-          <Button onClick={() => setRejectionDialogOpen(false)}>Cancel</Button>
-          <Button variant="contained" color="error" onClick={handleReject} disabled={!rejectionReason.trim()}>
-            Confirm Rejection
+          <Button
+            onClick={() =>
+              setRejectionDialogOpen(false)
+            }
+            disabled={rejecting}
+          >
+            Cancel
+          </Button>
+
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleReject}
+            disabled={
+              rejecting ||
+              !rejectionReason.trim()
+            }
+            startIcon={
+              rejecting ? (
+                <CircularProgress
+                  size={18}
+                  color="inherit"
+                />
+              ) : (
+                <FaTimesCircle />
+              )
+            }
+          >
+            {rejecting
+              ? "Rejecting..."
+              : "Confirm Rejection"}
           </Button>
         </DialogActions>
       </Dialog>
 
-      {/* DETAILS MODAL */}
-      <Dialog open={detailsModalOpen} onClose={() => setDetailsModalOpen(false)} maxWidth="md" fullWidth>
-        <DialogTitle>Booking Details</DialogTitle>
+      {/* =================================================
+          BOOKING DETAILS MODAL
+      ================================================= */}
+
+      <Dialog
+        open={detailsModalOpen}
+        onClose={() =>
+          setDetailsModalOpen(false)
+        }
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle>
+          Booking Details
+        </DialogTitle>
+
         <DialogContent dividers>
           {selectedBookingForDetails && (
             <Grid container spacing={2}>
               <Grid item xs={12} sm={6}>
-                <Typography variant="subtitle2" color="text.secondary">Customer</Typography>
-                <Typography variant="body1" gutterBottom>{selectedBookingForDetails.customerName}</Typography>
+                <Typography
+                  variant="subtitle2"
+                  color="text.secondary"
+                >
+                  Customer
+                </Typography>
+
+                <Typography variant="body1" gutterBottom>
+                  {selectedBookingForDetails.customerName ||
+                    "Customer"}
+                </Typography>
               </Grid>
+
               <Grid item xs={12} sm={6}>
-                <Typography variant="subtitle2" color="text.secondary">Service</Typography>
-                <Typography variant="body1" gutterBottom>{selectedBookingForDetails.serviceType}</Typography>
+                <Typography
+                  variant="subtitle2"
+                  color="text.secondary"
+                >
+                  Service
+                </Typography>
+
+                <Typography variant="body1" gutterBottom>
+                  {selectedBookingForDetails.serviceType ||
+                    "Not specified"}
+                </Typography>
               </Grid>
+
               <Grid item xs={12} sm={6}>
-                <Typography variant="subtitle2" color="text.secondary">Scheduled Time</Typography>
-                <Typography variant="body1" gutterBottom>{formatDateTime(selectedBookingForDetails.scheduledAt)}</Typography>
+                <Typography
+                  variant="subtitle2"
+                  color="text.secondary"
+                >
+                  Scheduled Time
+                </Typography>
+
+                <Typography variant="body1" gutterBottom>
+                  {formatDateTime(
+                    selectedBookingForDetails.scheduledAt
+                  )}
+                </Typography>
               </Grid>
+
               <Grid item xs={12} sm={6}>
-                <Typography variant="subtitle2" color="text.secondary">Status</Typography>
+                <Typography
+                  variant="subtitle2"
+                  color="text.secondary"
+                >
+                  Status
+                </Typography>
+
                 <Chip
                   size="small"
-                  label={getStatusMeta(selectedBookingForDetails.status).label}
-                  sx={{ bgcolor: getStatusMeta(selectedBookingForDetails.status).color, color: "white" }}
+                  label={
+                    getStatusMeta(
+                      selectedBookingForDetails.status
+                    ).label
+                  }
+                  sx={{
+                    bgcolor: getStatusMeta(
+                      selectedBookingForDetails.status
+                    ).color,
+                    color: "white",
+                  }}
                 />
               </Grid>
+
               <Grid item xs={12}>
-                <Typography variant="subtitle2" color="text.secondary">Address</Typography>
-                <Typography variant="body1" gutterBottom>{selectedBookingForDetails.address || "Not specified"}</Typography>
+                <Typography
+                  variant="subtitle2"
+                  color="text.secondary"
+                >
+                  Address
+                </Typography>
+
+                <Typography variant="body1" gutterBottom>
+                  {selectedBookingForDetails.address ||
+                    "Not specified"}
+                </Typography>
+
                 {selectedBookingForDetails.address && (
-                  <Button size="small" startIcon={<FaExternalLinkAlt />} onClick={() => handleGetDirections(selectedBookingForDetails.address)}>
+                  <Button
+                    size="small"
+                    startIcon={<FaExternalLinkAlt />}
+                    onClick={() =>
+                      handleGetDirections(
+                        selectedBookingForDetails.address
+                      )
+                    }
+                  >
                     Get Directions
                   </Button>
                 )}
               </Grid>
+
               {selectedBookingForDetails.customerPhone && (
                 <Grid item xs={12} sm={6}>
-                  <Typography variant="subtitle2" color="text.secondary">Phone</Typography>
-                  <Typography variant="body1" gutterBottom>{selectedBookingForDetails.customerPhone}</Typography>
+                  <Typography
+                    variant="subtitle2"
+                    color="text.secondary"
+                  >
+                    Phone
+                  </Typography>
+
+                  <Typography variant="body1" gutterBottom>
+                    {selectedBookingForDetails.customerPhone}
+                  </Typography>
                 </Grid>
               )}
+
               {selectedBookingForDetails.customerEmail && (
                 <Grid item xs={12} sm={6}>
-                  <Typography variant="subtitle2" color="text.secondary">Email</Typography>
-                  <Typography variant="body1" gutterBottom>{selectedBookingForDetails.customerEmail}</Typography>
+                  <Typography
+                    variant="subtitle2"
+                    color="text.secondary"
+                  >
+                    Email
+                  </Typography>
+
+                  <Typography variant="body1" gutterBottom>
+                    {selectedBookingForDetails.customerEmail}
+                  </Typography>
                 </Grid>
               )}
-              {selectedBookingForDetails.totalAmount > 0 && (
+
+              {getAmount(
+                selectedBookingForDetails.totalAmount
+              ) > 0 && (
                 <Grid item xs={12} sm={6}>
-                  <Typography variant="subtitle2" color="text.secondary">Total Amount</Typography>
-                  <Typography variant="body1" gutterBottom>₹{selectedBookingForDetails.totalAmount}</Typography>
+                  <Typography
+                    variant="subtitle2"
+                    color="text.secondary"
+                  >
+                    Total Amount
+                  </Typography>
+
+                  <Typography variant="body1" gutterBottom>
+                    ₹
+                    {getAmount(
+                      selectedBookingForDetails.totalAmount
+                    ).toFixed(2)}
+                  </Typography>
                 </Grid>
               )}
+
               {selectedBookingForDetails.providerNotes && (
                 <Grid item xs={12}>
-                  <Typography variant="subtitle2" color="text.secondary">Your Notes</Typography>
-                  <Typography variant="body1" gutterBottom>{selectedBookingForDetails.providerNotes}</Typography>
+                  <Typography
+                    variant="subtitle2"
+                    color="text.secondary"
+                  >
+                    Your Notes
+                  </Typography>
+
+                  <Typography variant="body1" gutterBottom>
+                    {selectedBookingForDetails.providerNotes}
+                  </Typography>
                 </Grid>
               )}
             </Grid>
           )}
         </DialogContent>
+
         <DialogActions>
-          <Button onClick={() => setDetailsModalOpen(false)}>Close</Button>
+          <Button
+            onClick={() =>
+              setDetailsModalOpen(false)
+            }
+          >
+            Close
+          </Button>
+
           {selectedBookingForDetails && (
-            <Button onClick={() => handleOpenChat(selectedBookingForDetails)} startIcon={<FaComments />}>
+            <Button
+              onClick={() =>
+                handleOpenChat(
+                  selectedBookingForDetails
+                )
+              }
+              startIcon={<FaComments />}
+            >
               Chat
             </Button>
           )}
         </DialogActions>
       </Dialog>
 
-      {/* CHAT DRAWER */}
+      {/* =================================================
+          CHAT DRAWER
+      ================================================= */}
+
       {selectedBookingForChat && (
         <ChatDrawer
           open={isChatOpen}
-          onClose={() => setIsChatOpen(false)}
-          bookingId={selectedBookingForChat.bookingId || selectedBookingForChat.id}
-          currentUser={{ id: profile?.id, fullName: profile?.fullName, role: "provider" }}
-          recipientName={selectedBookingForChat.customerName}
+          onClose={() =>
+            setIsChatOpen(false)
+          }
+          bookingId={getBookingId(
+            selectedBookingForChat
+          )}
+          currentUser={{
+            id: profile?.id,
+            fullName: profile?.fullName,
+            role: "provider",
+          }}
+          recipientName={
+            selectedBookingForChat.customerName
+          }
         />
       )}
 
-      {/* SNACKBAR */}
+      {/* =================================================
+          SNACKBAR
+      ================================================= */}
+
       <Snackbar
         open={snackbar.open}
         autoHideDuration={6000}
         onClose={closeSnackbar}
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        anchorOrigin={{
+          vertical: "bottom",
+          horizontal: "right",
+        }}
       >
-        <Alert severity={snackbar.severity} variant="filled" sx={{ width: "100%" }} onClose={closeSnackbar}>
+        <Alert
+          severity={snackbar.severity}
+          variant="filled"
+          sx={{ width: "100%" }}
+          onClose={closeSnackbar}
+        >
           {snackbar.message}
         </Alert>
       </Snackbar>
@@ -1358,5 +3102,3 @@ const ProviderDashboard = () => {
 };
 
 export default ProviderDashboard;
-
-

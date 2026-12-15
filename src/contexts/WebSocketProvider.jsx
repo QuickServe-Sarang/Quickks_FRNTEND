@@ -1,4 +1,4 @@
-// src/contexts/WebSocketProvider.jsx - FIXED (SockJS + STOMP, context-path /quickks)
+
 import React, {
   createContext,
   useContext,
@@ -6,33 +6,76 @@ import React, {
   useRef,
   useState,
   useCallback,
-  useMemo
-} from 'react';
-import SockJS from 'sockjs-client';
-import { Client } from '@stomp/stompjs';
-import { useAuth } from './AuthContext';
-import tokenManager from '../utils/tokenManager';
+  useMemo,
+} from "react";
+
+import SockJS from "sockjs-client";
+import { Client } from "@stomp/stompjs";
+import { useAuth } from "./AuthContext";
+import tokenManager from "../utils/tokenManager";
 
 export const CONNECTION_STATUS = {
-  CONNECTING: 'connecting',
-  CONNECTED: 'connected',
-  DISCONNECTED: 'disconnected',
-  RECONNECTING: 'reconnecting',
-  ERROR: 'error',
-  FAILED: 'failed',
-  AUTH_ERROR: 'auth_error'
+  CONNECTING: "connecting",
+  CONNECTED: "connected",
+  DISCONNECTED: "disconnected",
+  RECONNECTING: "reconnecting",
+  ERROR: "error",
+  FAILED: "failed",
+  AUTH_ERROR: "auth_error",
 };
 
 const MAX_ATTEMPTS = 5;
 const IS_DEV = import.meta.env.DEV;
+const CONTEXT_PATH = "/quickks";
+
 const log = (...args) => {
   if (IS_DEV) console.log(...args);
 };
 
 const WebSocketContext = createContext(null);
 
+// Safely get the latest access token
+const getAccessToken = () => {
+  try {
+    return (
+      tokenManager.getAccessToken() ||
+      localStorage.getItem("accessToken") ||
+      localStorage.getItem("token")
+    );
+  } catch (error) {
+    console.error("[WS] Unable to read access token:", error);
+    return null;
+  }
+};
+
+// Parse WebSocket response
+const parseBody = (body) => {
+  try {
+    return JSON.parse(body);
+  } catch {
+    return body;
+  }
+};
+
+// WebSocket URL
+const getSockJsUrl = () => {
+  const raw =
+    import.meta.env.VITE_API_BASE_URL ||
+    "https://api.quickks.in";
+
+  try {
+    const origin = new URL(raw).origin;
+    return `${origin}${CONTEXT_PATH}/ws`;
+  } catch (error) {
+    console.error("[WS] Invalid API URL:", error);
+    return `https://api.quickks.in${CONTEXT_PATH}/ws`;
+  }
+};
+
+// WebSocket hook
 export const useWebSocket = () => {
   const ctx = useContext(WebSocketContext);
+
   if (!ctx) {
     return {
       isConnected: false,
@@ -44,128 +87,139 @@ export const useWebSocket = () => {
       connect: () => {},
       disconnect: () => {},
       reconnect: () => {},
-      subscribe: () => null
+      subscribe: () => null,
     };
   }
+
   return ctx;
 };
 
-const parseBody = (body) => {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return body;
-  }
-};
-
+// WebSocket subscription hook
 export const useWebSocketSubscription = (topic, handler) => {
   const { stompClient, isConnected } = useWebSocket();
+
   const handlerRef = useRef(handler);
-  handlerRef.current = handler;
 
   useEffect(() => {
-    if (!topic || !isConnected || !stompClient?.connected) return undefined;
+    handlerRef.current = handler;
+  }, [handler]);
 
-    let sub;
+  useEffect(() => {
+    if (!topic || !isConnected || !stompClient?.connected) {
+      return undefined;
+    }
+
+    let subscription;
+
     try {
-      sub = stompClient.subscribe(topic, (msg) => {
-        const payload = parseBody(msg.body);
+      subscription = stompClient.subscribe(topic, (message) => {
+        const payload = parseBody(message.body);
+
         try {
           handlerRef.current?.(payload);
-        } catch (err) {
-          console.error(`[WS] Handler error for ${topic}`, err);
+        } catch (error) {
+          console.error(
+            `[WS] Handler error for ${topic}:`,
+            error
+          );
         }
       });
-    } catch (e) {
-      console.warn(`[WS] Subscribe failed ${topic}`, e);
+    } catch (error) {
+      console.error(
+        `[WS] Subscription failed for ${topic}:`,
+        error
+      );
       return undefined;
     }
 
     return () => {
       try {
-        sub.unsubscribe();
+        subscription?.unsubscribe();
       } catch {
-        /* connection may already be closed */
+        // Subscription may already be closed
       }
     };
   }, [topic, isConnected, stompClient]);
 };
 
-// Backend context-path
-const CONTEXT_PATH = '/quickks';
-
-// SockJS needs http/https (not ws/wss).
-// Only scheme + host is taken from the env URL, so /api, /api/v1 or /quickks
-// in VITE_API_BASE_URL is ignored. Final URL: https://api.quickks.in/quickks/ws
-const getSockJsUrl = () => {
-  const raw = import.meta.env.VITE_API_BASE_URL || 'https://api.quickks.in';
-  let origin;
-  try {
-    origin = new URL(raw).origin;
-  } catch {
-    origin = 'https://api.quickks.in';
-  }
-  return `${origin}${CONTEXT_PATH}/ws`;
-};
-
+// WebSocket Provider
 export const WebSocketProvider = ({ children }) => {
   const { isAuthenticated } = useAuth();
 
   const clientRef = useRef(null);
   const reconnectTimer = useRef(null);
   const attemptsRef = useRef(0);
-  const mountedRef = useRef(true);
-  const subsRef = useRef(new Set());
+  const mountedRef = useRef(false);
+  const authenticatedRef = useRef(isAuthenticated);
   const authErrorRef = useRef(false);
   const connectRef = useRef(null);
+  const subsRef = useRef(new Set());
 
-  // Always-fresh auth flag without making callbacks depend on it
-  const authenticatedRef = useRef(isAuthenticated);
-  authenticatedRef.current = isAuthenticated;
+  const [status, setStatus] = useState(
+    CONNECTION_STATUS.DISCONNECTED
+  );
 
-  const [status, setStatus] = useState(CONNECTION_STATUS.DISCONNECTED);
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [stompClient, setStompClient] = useState(null);
 
+  // Keep latest authentication state
+  useEffect(() => {
+    authenticatedRef.current = isAuthenticated;
+  }, [isAuthenticated]);
+
+  // Clear reconnect timer
   const clearReconnectTimer = useCallback(() => {
-    if (reconnectTimer.current) {
+    if (reconnectTimer.current !== null) {
       clearTimeout(reconnectTimer.current);
       reconnectTimer.current = null;
     }
   }, []);
 
+  // Clear subscriptions
   const clearSubs = useCallback(() => {
-    subsRef.current.forEach((s) => {
+    subsRef.current.forEach((subscription) => {
       try {
-        s.unsubscribe();
+        subscription.unsubscribe();
       } catch {
-        /* ignore */
+        // Ignore already closed subscriptions
       }
     });
+
     subsRef.current.clear();
   }, []);
 
-  // Detach and deactivate the current client. Setting clientRef to null first
-  // makes every late callback of the old client a no-op.
+  // Release current WebSocket client
   const releaseClient = useCallback(() => {
     const client = clientRef.current;
+
     clientRef.current = null;
+
     clearSubs();
+
     if (client) {
       try {
-        const p = client.deactivate();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-      } catch {
-        /* ignore */
+        const result = client.deactivate();
+
+        if (result && typeof result.catch === "function") {
+          result.catch((error) => {
+            log("[WS] Client deactivation error:", error);
+          });
+        }
+      } catch (error) {
+        console.error("[WS] Client release error:", error);
       }
     }
   }, [clearSubs]);
 
+  // Disconnect WebSocket
   const disconnect = useCallback(() => {
     clearReconnectTimer();
     releaseClient();
+
     attemptsRef.current = 0;
+    authErrorRef.current = false;
+
     if (mountedRef.current) {
       setIsConnected(false);
       setIsConnecting(false);
@@ -174,21 +228,42 @@ export const WebSocketProvider = ({ children }) => {
     }
   }, [clearReconnectTimer, releaseClient]);
 
-  // Single place that schedules reconnects (no duplicate timers)
+  // Schedule reconnect
   const scheduleReconnect = useCallback(() => {
-    if (!mountedRef.current || !authenticatedRef.current || authErrorRef.current) return;
-    if (reconnectTimer.current) return;
+    if (
+      !mountedRef.current ||
+      !authenticatedRef.current ||
+      authErrorRef.current
+    ) {
+      return;
+    }
+
+    if (reconnectTimer.current !== null) {
+      return;
+    }
 
     if (attemptsRef.current >= MAX_ATTEMPTS) {
       setStatus(CONNECTION_STATUS.FAILED);
       setIsConnecting(false);
+
+      log("[WS] Maximum reconnect attempts reached.");
       return;
     }
 
-    const delay = Math.min(1000 * Math.pow(1.5, attemptsRef.current), 10000);
+    const delay = Math.min(
+      1000 * Math.pow(1.5, attemptsRef.current),
+      10000
+    );
+
     attemptsRef.current += 1;
+
     setStatus(CONNECTION_STATUS.RECONNECTING);
-    log(`🔁 WS reconnect in ${Math.round(delay)}ms (attempt ${attemptsRef.current}/${MAX_ATTEMPTS})`);
+    setIsConnecting(true);
+
+    log(
+      `[WS] Reconnecting in ${Math.round(delay)}ms ` +
+        `(${attemptsRef.current}/${MAX_ATTEMPTS})`
+    );
 
     reconnectTimer.current = setTimeout(() => {
       reconnectTimer.current = null;
@@ -196,125 +271,260 @@ export const WebSocketProvider = ({ children }) => {
     }, delay);
   }, []);
 
+  // Main WebSocket connection
   const connectInternal = useCallback(() => {
-    if (!mountedRef.current || clientRef.current) return;
+    if (!mountedRef.current) return;
 
-    const token =
-      tokenManager.getAccessToken() ||
-      localStorage.getItem('accessToken') ||
-      localStorage.getItem('token');
-
-    if (!token || !authenticatedRef.current) {
+    if (!authenticatedRef.current) {
       setStatus(CONNECTION_STATUS.AUTH_ERROR);
       setIsConnecting(false);
       return;
     }
 
+    // Prevent duplicate connections
+    if (clientRef.current) {
+      return;
+    }
+
+    const token = getAccessToken();
+
+    if (!token) {
+      setStatus(CONNECTION_STATUS.AUTH_ERROR);
+      setIsConnecting(false);
+
+      console.warn("[WS] Access token not available.");
+      return;
+    }
+
     setIsConnecting(true);
+
     setStatus(
-      attemptsRef.current > 0 ? CONNECTION_STATUS.RECONNECTING : CONNECTION_STATUS.CONNECTING
+      attemptsRef.current > 0
+        ? CONNECTION_STATUS.RECONNECTING
+        : CONNECTION_STATUS.CONNECTING
     );
 
     const sockUrl = getSockJsUrl();
-    log('🌐 WS Connecting:', sockUrl);
 
-    const client = new Client({
-      // SockJS factory - token goes in STOMP headers, never in the URL
-      webSocketFactory: () =>
-        new SockJS(sockUrl, null, { transports: ['websocket', 'xhr-streaming'] }),
-      connectHeaders: {
-        Authorization: `Bearer ${token}`,
-        token
-      },
-      heartbeatIncoming: 10000,
-      heartbeatOutgoing: 10000,
-      reconnectDelay: 0, // we handle reconnects ourselves
-      debug: () => {},
+    log("[WS] Connecting:", sockUrl);
 
-      onConnect: () => {
-        if (!mountedRef.current || clientRef.current !== client) return;
-        attemptsRef.current = 0;
-        setStompClient(client);
-        setIsConnected(true);
-        setIsConnecting(false);
-        setStatus(CONNECTION_STATUS.CONNECTED);
-        log('✅ WS CONNECTED', sockUrl);
-      },
+    let client;
 
-      onStompError: (frame) => {
-        if (!mountedRef.current || clientRef.current !== client) return;
+    try {
+      client = new Client({
+        webSocketFactory: () =>
+          new SockJS(sockUrl, null, {
+            transports: ["websocket", "xhr-streaming"],
+          }),
 
-        const msg = (frame.headers?.message || '').toLowerCase();
-        console.error('❌ STOMP Error:', msg, frame.body);
+        // JWT is sent in the STOMP CONNECT headers.
+        connectHeaders: {
+          Authorization: `Bearer ${token}`,
+        },
 
-        releaseClient();
-        setIsConnected(false);
-        setIsConnecting(false);
-        setStompClient(null);
+        heartbeatIncoming: 10000,
+        heartbeatOutgoing: 10000,
 
-        if (
-          msg.includes('auth') ||
-          msg.includes('jwt') ||
-          msg.includes('unauthorized') ||
-          msg.includes('expired')
-        ) {
-          authErrorRef.current = true;
-          setStatus(CONNECTION_STATUS.AUTH_ERROR);
-        } else {
+        // Reconnection is managed manually below.
+        reconnectDelay: 0,
+
+        debug: () => {},
+
+        onConnect: () => {
+          if (
+            !mountedRef.current ||
+            clientRef.current !== client
+          ) {
+            return;
+          }
+
+          attemptsRef.current = 0;
+          authErrorRef.current = false;
+
+          setStompClient(client);
+          setIsConnected(true);
+          setIsConnecting(false);
+          setStatus(CONNECTION_STATUS.CONNECTED);
+
+          log("[WS] Connected successfully.");
+        },
+
+        onStompError: (frame) => {
+          if (
+            !mountedRef.current ||
+            clientRef.current !== client
+          ) {
+            return;
+          }
+
+          const message = (
+            frame.headers?.message || frame.body || ""
+          ).toLowerCase();
+
+          console.error("[WS] STOMP Error:", message);
+
+          releaseClient();
+
+          setIsConnected(false);
+          setIsConnecting(false);
+          setStompClient(null);
+
+          if (
+            message.includes("auth") ||
+            message.includes("jwt") ||
+            message.includes("unauthorized") ||
+            message.includes("expired") ||
+            message.includes("forbidden")
+          ) {
+            authErrorRef.current = true;
+            setStatus(CONNECTION_STATUS.AUTH_ERROR);
+
+            console.error(
+              "[WS] Authentication failed. Please login again."
+            );
+          } else {
+            setStatus(CONNECTION_STATUS.ERROR);
+            scheduleReconnect();
+          }
+        },
+
+        onWebSocketClose: () => {
+          if (
+            !mountedRef.current ||
+            clientRef.current !== client
+          ) {
+            return;
+          }
+
+          log("[WS] WebSocket connection closed.");
+
+          releaseClient();
+
+          setIsConnected(false);
+          setIsConnecting(false);
+          setStompClient(null);
+
+          if (authErrorRef.current) {
+            setStatus(CONNECTION_STATUS.AUTH_ERROR);
+          } else if (authenticatedRef.current) {
+            scheduleReconnect();
+          } else {
+            setStatus(CONNECTION_STATUS.DISCONNECTED);
+          }
+        },
+
+        onWebSocketError: (error) => {
+          if (
+            !mountedRef.current ||
+            clientRef.current !== client
+          ) {
+            return;
+          }
+
+          console.error("[WS] WebSocket error:", error);
+          setStatus(CONNECTION_STATUS.ERROR);
+        },
+      });
+
+      clientRef.current = client;
+
+      const activation = client.activate();
+
+      if (activation && typeof activation.catch === "function") {
+        activation.catch((error) => {
+          if (
+            !mountedRef.current ||
+            clientRef.current !== client
+          ) {
+            return;
+          }
+
+          console.error("[WS] Activation failed:", error);
+
+          releaseClient();
+
+          setIsConnected(false);
+          setIsConnecting(false);
+          setStompClient(null);
+
           scheduleReconnect();
-        }
-      },
-
-      onWebSocketClose: () => {
-        if (!mountedRef.current || clientRef.current !== client) return;
-
-        releaseClient();
-        setIsConnected(false);
-        setIsConnecting(false);
-        setStompClient(null);
-
-        if (authErrorRef.current) {
-          setStatus(CONNECTION_STATUS.AUTH_ERROR);
-        } else if (authenticatedRef.current) {
-          scheduleReconnect();
-        } else {
-          setStatus(CONNECTION_STATUS.DISCONNECTED);
-        }
+        });
       }
-    });
+    } catch (error) {
+      console.error("[WS] Connection setup failed:", error);
 
-    clientRef.current = client;
-    client.activate();
+      clientRef.current = null;
+
+      setIsConnected(false);
+      setIsConnecting(false);
+      setStompClient(null);
+      setStatus(CONNECTION_STATUS.ERROR);
+
+      scheduleReconnect();
+    }
   }, [releaseClient, scheduleReconnect]);
 
-  connectRef.current = connectInternal;
+  // Keep latest connect function
+  useEffect(() => {
+    connectRef.current = connectInternal;
 
+    return () => {
+      if (connectRef.current === connectInternal) {
+        connectRef.current = null;
+      }
+    };
+  }, [connectInternal]);
+
+  // Manual connect
   const connect = useCallback(() => {
+    clearReconnectTimer();
+
     attemptsRef.current = 0;
     authErrorRef.current = false;
-    clearReconnectTimer();
+
+    if (!authenticatedRef.current) {
+      setStatus(CONNECTION_STATUS.AUTH_ERROR);
+      return;
+    }
+
     connectInternal();
   }, [clearReconnectTimer, connectInternal]);
 
+  // Manual reconnect
   const reconnect = useCallback(() => {
-    disconnect();
+    clearReconnectTimer();
+    releaseClient();
+
+    attemptsRef.current = 0;
+    authErrorRef.current = false;
+
+    setIsConnected(false);
+    setIsConnecting(false);
+    setStompClient(null);
+    setStatus(CONNECTION_STATUS.RECONNECTING);
+
     reconnectTimer.current = setTimeout(() => {
       reconnectTimer.current = null;
-      if (mountedRef.current) connect();
-    }, 500);
-  }, [disconnect, connect]);
 
-  // Mount / unmount
+      if (mountedRef.current && authenticatedRef.current) {
+        connectInternal();
+      }
+    }, 500);
+  }, [clearReconnectTimer, releaseClient, connectInternal]);
+
+  // Mount and unmount
   useEffect(() => {
     mountedRef.current = true;
+
     return () => {
       mountedRef.current = false;
+
       clearReconnectTimer();
       releaseClient();
     };
   }, [clearReconnectTimer, releaseClient]);
 
-  // Connect / disconnect when auth changes (all deps are stable)
+  // Handle authentication changes
   useEffect(() => {
     authErrorRef.current = false;
     attemptsRef.current = 0;
@@ -324,53 +534,100 @@ export const WebSocketProvider = ({ children }) => {
       return undefined;
     }
 
-    const t = setTimeout(() => connectInternal(), 1500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => {
+      if (mountedRef.current) {
+        connectInternal();
+      }
+    }, 1500);
+
+    return () => {
+      clearTimeout(timer);
+    };
   }, [isAuthenticated, connectInternal, disconnect]);
 
-  const sendMessage = useCallback((dest, body) => {
+  // Send message
+  const sendMessage = useCallback((destination, body) => {
     const client = clientRef.current;
-    if (!client?.connected || typeof dest !== 'string') return false;
+
+    if (
+      !client?.connected ||
+      typeof destination !== "string" ||
+      !destination.trim()
+    ) {
+      return false;
+    }
+
     try {
-      const path = dest.startsWith('/') ? dest : `/${dest}`;
+      const path = destination.startsWith("/")
+        ? destination
+        : `/${destination}`;
+
+      const finalDestination = path.startsWith("/app/")
+        ? path
+        : `/app${path}`;
+
       client.publish({
-        destination: path.startsWith('/app/') ? path : `/app${path}`,
-        body: JSON.stringify(body || {})
+        destination: finalDestination,
+        body: JSON.stringify(body ?? {}),
       });
+
       return true;
-    } catch {
+    } catch (error) {
+      console.error("[WS] Send message failed:", error);
       return false;
     }
   }, []);
 
-  const subscribe = useCallback((topic, cb) => {
+  // Subscribe
+  const subscribe = useCallback((topic, callback) => {
     const client = clientRef.current;
-    if (!client?.connected || typeof cb !== 'function') return null;
+
+    if (
+      !client?.connected ||
+      typeof topic !== "string" ||
+      typeof callback !== "function"
+    ) {
+      return null;
+    }
+
     try {
-      const sub = client.subscribe(topic, (msg) => {
+      const subscription = client.subscribe(topic, (message) => {
         try {
-          cb(parseBody(msg.body), msg);
-        } catch (err) {
-          console.error(`[WS] Handler error for ${topic}`, err);
+          callback(parseBody(message.body), message);
+        } catch (error) {
+          console.error(
+            `[WS] Handler error for ${topic}:`,
+            error
+          );
         }
       });
-      subsRef.current.add(sub);
+
+      subsRef.current.add(subscription);
+
       return {
-        id: sub.id,
+        id: subscription.id,
+
         unsubscribe: () => {
-          subsRef.current.delete(sub);
+          subsRef.current.delete(subscription);
+
           try {
-            sub.unsubscribe();
+            subscription.unsubscribe();
           } catch {
-            /* ignore */
+            // Already unsubscribed
           }
-        }
+        },
       };
-    } catch {
+    } catch (error) {
+      console.error(
+        `[WS] Subscribe failed for ${topic}:`,
+        error
+      );
+
       return null;
     }
   }, []);
 
+  // Context value
   const value = useMemo(
     () => ({
       isConnected,
@@ -382,12 +639,26 @@ export const WebSocketProvider = ({ children }) => {
       disconnect,
       reconnect,
       sendMessage,
-      subscribe
+      subscribe,
     }),
-    [isConnected, isConnecting, status, stompClient, connect, disconnect, reconnect, sendMessage, subscribe]
+    [
+      isConnected,
+      isConnecting,
+      status,
+      stompClient,
+      connect,
+      disconnect,
+      reconnect,
+      sendMessage,
+      subscribe,
+    ]
   );
 
-  return <WebSocketContext.Provider value={value}>{children}</WebSocketContext.Provider>;
+  return (
+    <WebSocketContext.Provider value={value}>
+      {children}
+    </WebSocketContext.Provider>
+  );
 };
 
 export default WebSocketProvider;
