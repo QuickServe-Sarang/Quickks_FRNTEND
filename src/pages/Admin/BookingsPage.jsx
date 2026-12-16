@@ -5,6 +5,7 @@ import Pagination from "../../components/common/Pagination";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, isToday, isTomorrow, isValid, parseISO } from "date-fns";
 import toast, { Toaster } from "react-hot-toast";
+import "./BookingsPage.css";
 import {
   FaBolt,
   FaBuilding,
