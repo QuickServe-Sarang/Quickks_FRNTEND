@@ -77,6 +77,7 @@ const ServicesPage = lazyWithRetry(() => import('./pages/ServicesPage'));
 const DynamicServicePage = lazyWithRetry(() => import('./pages/DynamicServicePage'));
 const CustomerDashboard = lazyWithRetry(() => import('./pages/Customer/CustomerDashboard'));
 const ProviderDashboard = lazyWithRetry(() => import('./pages/Provider/ProviderDashboard'));
+const ProviderPending = lazyWithRetry(() => import('./pages/Provider/ProviderPending'));
 const ProviderProfile = lazyWithRetry(() => import('./pages/Provider/ProviderProfile'));
 const ProviderForm = lazyWithRetry(() => import('./pages/Provider/ProviderForm'));
 const ProviderMyBookings = lazyWithRetry(() => import('./pages/Provider/ProviderMyBookings'));
@@ -166,6 +167,7 @@ const AppRoutes = () => {
         </Route>
 
         <Route element={<ProtectedRoute allowedRoles={PROVIDER_ROLES} />}>
+          <Route path="/provider/pending" element={<ProviderPending />} />
           <Route path="/provider/dashboard" element={<ProviderDashboard />} />
           <Route path="/provider/profile" element={<ProviderProfile />} />
           <Route path="/provider/profile/edit" element={<ProviderForm />} />

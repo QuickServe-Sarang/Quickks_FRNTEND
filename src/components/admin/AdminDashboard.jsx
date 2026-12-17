@@ -9,7 +9,7 @@ import useAdminDashboardSocket from "../../hooks/useAdminDashboardSocket";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import {
-  Box, Stack, Paper, Typography, Button, IconButton, TextField, InputAdornment, Switch,
+  Box, Stack, Paper, Typography, Button, IconButton, TextField, InputAdornment,
   FormControlLabel, Checkbox, Avatar, Badge, Chip, Skeleton, Alert, LinearProgress,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Drawer, Dialog,
   DialogTitle, DialogContent, DialogActions, Menu, MenuItem, Tooltip, ToggleButton,
@@ -30,7 +30,6 @@ import {
 const ADMIN_ROLES = new Set(["ADMIN", "SUPER_ADMIN"]);
 const ALL_PANELS = ["stats", "providers", "revenue", "bookings", "topProviders", "demand", "activities"];
 const REVENUE_RANGES = [7, 30, 90];
-const INTERVAL_OPTIONS = [15, 30, 60, 120];
 const PREF_KEY = "quickks_admin_prefs";
 const SIDEBAR_W = 264;
 
@@ -330,8 +329,6 @@ export default function AdminDashboard() {
   const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
   const prefs = useMemo(loadPrefs, []);
   const [chartType, setChartType] = useState(prefs.chartType === "bar" ? "bar" : "area");
-  const [autoRefresh, setAutoRefresh] = useState(prefs.autoRefresh !== false);
-  const [refreshSeconds, setRefreshSeconds] = useState(INTERVAL_OPTIONS.includes(prefs.refreshSeconds) ? prefs.refreshSeconds : 30);
   const [range, setRange] = useState(REVENUE_RANGES.includes(prefs.range) ? prefs.range : 7);
   const [searchQuery, setSearchQuery] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
@@ -348,6 +345,8 @@ export default function AdminDashboard() {
   const [alerts, setAlerts] = useState([]);
   const [readKeys, setReadKeys] = useState(() => new Set());
   const mountedRef = useRef(true);
+  // Prevent repeated initial dashboard API calls when the component re-renders.
+  const hasLoaded = useRef(false);
   const controllersRef = useRef(new Set());
   const genRef = useRef({});
   const inflightRef = useRef(0);
@@ -364,7 +363,7 @@ export default function AdminDashboard() {
   const openProviders = useCallback(() => goTo("/admin/providers"), [goTo]);
   const openBookings = useCallback(() => goTo("/admin/bookings"), [goTo]);
 
-  useEffect(() => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ chartType, autoRefresh, refreshSeconds, range })); } catch { /* storage unavailable */ } }, [chartType, autoRefresh, refreshSeconds, range]);
+  useEffect(() => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ chartType, range })); } catch { /* storage unavailable */ } }, [chartType, range]);
   useEffect(() => {
     if (authLoading) return;
     if (!isAuthenticated) { navigate("/login", { replace: true, state: { from: routeLocation } }); return; }
@@ -423,7 +422,12 @@ export default function AdminDashboard() {
     return results;
   }, [handleUnauthorized]);
 
-  useEffect(() => { if (allowed) loadPanels(ALL_PANELS); }, [allowed, loadPanels]);
+  useEffect(() => {
+    if (!allowed || hasLoaded.current) return;
+
+    hasLoaded.current = true;
+    loadPanels(ALL_PANELS);
+  }, [allowed, loadPanels]);
   useEffect(() => {
     if (!allowed || prevRangeRef.current === range) return;
     prevRangeRef.current = range;
@@ -448,14 +452,6 @@ export default function AdminDashboard() {
     if (!socketAlerts?.length) return;
     setAlerts((prev) => { const seen = new Set(prev.map((a) => a._key)); const fresh = socketAlerts.map(normAlert).filter((a) => !seen.has(a._key)); return fresh.length ? [...fresh, ...prev].slice(0, 50) : prev; });
   }, [socketAlerts]);
-  useEffect(() => {
-    if (!allowed || connected || !autoRefresh) return undefined;
-    const tick = () => { if (document.visibilityState === "visible" && inflightRef.current === 0) loadPanels(ALL_PANELS); };
-    const id = setInterval(tick, refreshSeconds * 1000);
-    const onVisible = () => { if (document.visibilityState === "visible" && Date.now() - lastUpdateTime.getTime() > refreshSeconds * 1000) tick(); };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVisible); };
-  }, [allowed, connected, autoRefresh, refreshSeconds, loadPanels, lastUpdateTime]);
   const handleRefresh = useCallback(async () => {
     if (refreshing) return;
     setRefreshing(true);
@@ -571,7 +567,7 @@ export default function AdminDashboard() {
                 </Box>
               </Stack>
               <Stack direction="row" spacing={0.5} alignItems="center">
-                <Chip size="small" label={connected ? "Live" : "Polling"} sx={{ mr: 1, fontWeight: 600, bgcolor: alpha(statusColor, 0.12), color: statusColor, display: { xs: "none", sm: "inline-flex" } }} />
+                <Chip size="small" label={connected ? "Live" : "Offline"} sx={{ mr: 1, fontWeight: 600, bgcolor: alpha(statusColor, 0.12), color: statusColor, display: { xs: "none", sm: "inline-flex" } }} />
                 <Tooltip title="Refresh"><span><IconButton onClick={handleRefresh} disabled={refreshing} aria-label="Refresh dashboard"><FaSync size={15} className={refreshing ? "qk-spin" : ""} /></IconButton></span></Tooltip>
                 <Tooltip title="Notifications"><IconButton onClick={(e) => setAnchorNotif(e.currentTarget)} aria-label={`Notifications, ${unreadCount} unread`}><Badge badgeContent={unreadCount} color="error" max={99}><FaBell size={15} /></Badge></IconButton></Tooltip>
                 <Tooltip title="Export"><IconButton onClick={() => setExportOpen(true)} aria-label="Export data"><FaFileExport size={15} /></IconButton></Tooltip>
@@ -586,7 +582,7 @@ export default function AdminDashboard() {
             {!connected && (
               <Paper role="status" variant="outlined" sx={{ p: 1.5, mb: 3, borderRadius: 2, borderColor: alpha(COLORS.warning, 0.3), bgcolor: alpha(COLORS.warning, 0.06) }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1} flexWrap="wrap">
-                  <Typography variant="body2" color={COLORS.secondary}>{autoRefresh ? `Live updates are offline. Refreshing every ${refreshSeconds}s.` : "Live updates are offline and auto-refresh is off."}</Typography>
+                  <Typography variant="body2" color={COLORS.secondary}>Live updates are offline. Use the Refresh button to load the latest dashboard data.</Typography>
                   <Button size="small" onClick={() => reconnect?.()} sx={{ textTransform: "none" }}>Reconnect</Button>
                 </Stack>
               </Paper>
@@ -774,11 +770,9 @@ export default function AdminDashboard() {
             <Typography variant="h6" fontWeight={700} color={COLORS.ink}>Settings</Typography>
             <IconButton onClick={() => setSettingsOpen(false)} aria-label="Close settings"><FaTimes size={16} /></IconButton>
           </Stack>
-          <FormControlLabel control={<Switch checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} />} label={<Typography variant="body2">Auto-refresh when live updates are offline</Typography>} />
-          <Typography variant="caption" color={COLORS.muted} sx={{ display: "block", mt: 2.5, mb: 1 }}>Refresh interval</Typography>
-          <ToggleButtonGroup size="small" exclusive value={refreshSeconds} onChange={(_, v) => v && setRefreshSeconds(v)} disabled={!autoRefresh} aria-label="Refresh interval">
-            {INTERVAL_OPTIONS.map((s) => <ToggleButton key={s} value={s} sx={{ px: 1.75, textTransform: "none" }}>{s}s</ToggleButton>)}
-          </ToggleButtonGroup>
+          <Typography variant="body2" color={COLORS.muted}>
+            Dashboard data refreshes when you press the Refresh button. Automatic polling is disabled.
+          </Typography>
         </Drawer>
 
         {/* Export */}
