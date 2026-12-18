@@ -277,13 +277,13 @@ const cardStyle = (statusColor) => ({
 
 const ProviderDashboard = () => {
   const {
-    user,
-    isAuthenticated,
-    logout,
-    token,
-    refreshToken,
-  } = useAuth();
-
+  user,
+  isAuthenticated,
+  logout,
+  token,
+  refreshToken,
+  refreshUser,
+} = useAuth();
   const navigate = useNavigate();
 
   /* =======================================================
@@ -293,10 +293,11 @@ const ProviderDashboard = () => {
   const stompClient = useRef(null);
   const audioRef = useRef(null);
 
-  const initialLoadDone = useRef(false);
-  const refreshInProgress = useRef(false);
-  const mountedRef = useRef(false);
-  const logoutTimerRef = useRef(null);
+const initialLoadDone = useRef(false);
+const verificationCheckStarted = useRef(false);
+const refreshInProgress = useRef(false);
+const mountedRef = useRef(false);
+const logoutTimerRef = useRef(null);
 
   // Latest token reference
   const tokenRef = useRef(token);
@@ -418,15 +419,20 @@ const ProviderDashboard = () => {
     };
   }, []);
 
-  /* =======================================================
-     ROLE VALIDATION
-  ======================================================= */
+  
+/* =======================================================
+   ROLE AND PROVIDER VERIFICATION VALIDATION
+======================================================= */
 
-  useEffect(() => {
+useEffect(() => {
+  let cancelled = false;
+  let redirectTimer = null;
+
+  const validateProvider = async () => {
+    // LOGIN CHECK
     if (!isAuthenticated || !token) {
       setRoleCheckDone(false);
       setIsAuthorized(false);
-
       initialLoadDone.current = false;
 
       navigate("/login", {
@@ -434,6 +440,7 @@ const ProviderDashboard = () => {
           from: "/dashboard/provider",
           role: "provider",
         },
+        replace: true,
       });
 
       return;
@@ -441,6 +448,7 @@ const ProviderDashboard = () => {
 
     if (!user) return;
 
+    // ROLE CHECK
     const userRole = String(
       user.role || ""
     ).toUpperCase();
@@ -459,26 +467,114 @@ const ProviderDashboard = () => {
         "error"
       );
 
-      const timer = setTimeout(() => {
-        navigate("/", {
-          state: {
-            error: "Provider access required.",
-          },
-        });
+      redirectTimer = setTimeout(() => {
+        if (!cancelled) {
+          navigate("/", {
+            replace: true,
+            state: {
+              error: "Provider access required.",
+            },
+          });
+        }
       }, 3000);
 
-      return () => clearTimeout(timer);
+      return;
     }
 
-    setIsAuthorized(true);
-    setRoleCheckDone(true);
-  }, [
-    isAuthenticated,
-    user,
-    navigate,
-    token,
-    showSnackbar,
-  ]);
+    // ALREADY VERIFIED STATUS CHECKED
+    if (verificationCheckStarted.current) {
+      if (
+        user.verified === false ||
+        user.isVerified === false
+      ) {
+        setIsAuthorized(false);
+
+        navigate("/provider/pending", {
+          replace: true,
+        });
+
+        return;
+      }
+
+      setIsAuthorized(true);
+      setRoleCheckDone(true);
+      return;
+    }
+
+    // FETCH LATEST USER STATUS FROM /auth/me
+    verificationCheckStarted.current = true;
+
+    setIsAuthorized(false);
+    setRoleCheckDone(false);
+
+    try {
+      const result = await refreshUser();
+
+      if (cancelled) return;
+
+      if (!result?.success) {
+        console.error(
+          "Provider verification check failed:",
+          result?.error
+        );
+
+        setIsAuthorized(true);
+        setRoleCheckDone(true);
+        return;
+      }
+
+      const latestUser =
+        result.user || result.data || {};
+
+      // UNVERIFIED PROVIDER
+      if (
+        latestUser.verified === false ||
+        latestUser.isVerified === false
+      ) {
+        setIsAuthorized(false);
+
+        navigate("/provider/pending", {
+          replace: true,
+        });
+
+        return;
+      }
+
+      // VERIFIED PROVIDER
+      setIsAuthorized(true);
+      setRoleCheckDone(true);
+
+    } catch (error) {
+      if (cancelled) return;
+
+      console.error(
+        "Provider verification error:",
+        error
+      );
+
+      setIsAuthorized(true);
+      setRoleCheckDone(true);
+    }
+  };
+
+  validateProvider();
+
+  return () => {
+    cancelled = true;
+
+    if (redirectTimer) {
+      clearTimeout(redirectTimer);
+    }
+  };
+
+}, [
+  isAuthenticated,
+  user,
+  navigate,
+  token,
+  refreshUser,
+  showSnackbar,
+]);
 
   /* =======================================================
      AUDIO NOTIFICATION
