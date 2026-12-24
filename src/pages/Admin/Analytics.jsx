@@ -1,15 +1,3 @@
-// src/pages/Admin/Analytics.js
-//
-// Admin analytics dashboard.
-// Backend endpoints used (all relative to the axios baseURL .../quickks/api/v1):
-//   GET /admin/analytics/stats | chart | activities | top-providers | popular-services | export
-//
-// Library notes (these were the build/runtime breakers in the previous version):
-//   - MUI icons come from "@mui/icons-material" - there is no "ShowChartIcon" export there.
-//   - recharts has no "ShowChartIcon" either: a line chart is `LineChart` (aliased ReLineChart).
-//   - date pickers: date-fns v3 -> AdapterDateFnsV3, and v7 pickers use `slotProps` (no renderInput).
-//   - the rupee sign is written as ₹ so it can never turn into mojibake ("â‚¹") again.
-
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   Box,
@@ -298,14 +286,25 @@ const Analytics = () => {
 
   const customRangeInvalid =
     timeRange === TIME_RANGES.CUSTOM &&
-    (!isValid(customStartDate) || !isValid(customEndDate) || customStartDate > customEndDate);
+    (
+      !isValid(customStartDate) ||
+      !isValid(customEndDate) ||
+      startOfDay(customStartDate).getTime() > startOfDay(customEndDate).getTime()
+    );
 
   /* ------------------------------ data loading ----------------------------- */
 
   const controllerRef = useRef(null);
 
   const fetchAnalytics = useCallback(async () => {
-    if (customRangeInvalid) return;
+    // Do not leave the page in a permanent loading state when the custom
+    // date range is invalid.
+    if (customRangeInvalid) {
+      controllerRef.current?.abort();
+      setLoading(false);
+      setError(null);
+      return;
+    }
 
     controllerRef.current?.abort();
     const controller = new AbortController();
@@ -328,8 +327,24 @@ const Analytics = () => {
       ]);
       if (signal.aborted) return;
 
-      setStats({ ...EMPTY_STATS, ...(unwrap(statsRes) || {}) });
-      setChartData(asArray(unwrap(chartRes)));
+      const statsPayload = unwrap(statsRes);
+      setStats({
+        ...EMPTY_STATS,
+        ...(statsPayload && typeof statsPayload === "object" && !Array.isArray(statsPayload)
+          ? statsPayload
+          : {})
+      });
+
+      // Normalize chart values so Recharts receives predictable numbers.
+      const normalizedChart = asArray(unwrap(chartRes))
+        .filter((item) => item && typeof item === "object")
+        .map((item) => ({
+          ...item,
+          date: item.date ?? item.label ?? "",
+          value: toNumber(item.value ?? item.total ?? item.count)
+        }));
+
+      setChartData(normalizedChart);
       setRecentActivities(asArray(unwrap(activitiesRes)));
       setTopProviders(asArray(unwrap(providersRes)));
       setPopularServices(asArray(unwrap(servicesRes)));
@@ -365,7 +380,15 @@ const Analytics = () => {
         responseType: "blob"
       });
 
-      const url = window.URL.createObjectURL(new Blob([response.data]));
+      if (!response?.data) {
+        throw new Error("The export response was empty.");
+      }
+
+      const url = window.URL.createObjectURL(
+        response.data instanceof Blob
+          ? response.data
+          : new Blob([response.data])
+      );
       const link = document.createElement("a");
       link.href = url;
       // `fmt` (string) is deliberately not called `format`: that name shadowed date-fns format().
@@ -373,7 +396,9 @@ const Analytics = () => {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      window.URL.revokeObjectURL(url);
+
+      // Revoke after the browser has had time to start the download.
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
 
       notify({ type: "success", title: "Export Successful", message: `Analytics report exported as ${meta.label}` });
     } catch (err) {
@@ -534,7 +559,10 @@ const Analytics = () => {
                 <Button
                   key={range}
                   variant={timeRange === range ? "contained" : "outlined"}
-                  onClick={() => setTimeRange(range)}
+                  onClick={() => {
+                    setTimeRange(range);
+                    setPage(0);
+                  }}
                   size="small"
                 >
                   {range.charAt(0).toUpperCase() + range.slice(1)}
@@ -547,7 +575,10 @@ const Analytics = () => {
                 <DatePicker
                   label="Start Date"
                   value={customStartDate}
-                  onChange={(value) => value && setCustomStartDate(value)}
+                  onChange={(value) => {
+                    setCustomStartDate(value);
+                    setPage(0);
+                  }}
                   maxDate={customEndDate || undefined}
                   disableFuture
                   slotProps={{ textField: { size: "small" } }}
@@ -555,7 +586,10 @@ const Analytics = () => {
                 <DatePicker
                   label="End Date"
                   value={customEndDate}
-                  onChange={(value) => value && setCustomEndDate(value)}
+                  onChange={(value) => {
+                    setCustomEndDate(value);
+                    setPage(0);
+                  }}
                   minDate={customStartDate || undefined}
                   disableFuture
                   slotProps={{ textField: { size: "small" } }}
@@ -672,9 +706,9 @@ const Analytics = () => {
                                       bgcolor: CHART_COLORS_ARRAY[index % CHART_COLORS_ARRAY.length]
                                     }}
                                   >
-                                    {provider.name?.charAt(0)}
+                                    {String(provider.name || "P").charAt(0).toUpperCase()}
                                   </Avatar>
-                                  <Typography variant="body2">{provider.name}</Typography>
+                                  <Typography variant="body2">{provider.name || "Unknown provider"}</Typography>
                                 </Box>
                               </TableCell>
                               <TableCell align="right">{formatNumber(provider.bookings)}</TableCell>
@@ -765,7 +799,7 @@ const Analytics = () => {
                                 <TableCell>
                                   <Chip
                                     size="small"
-                                    label={activity.type}
+                                    label={activity.type || "Activity"}
                                     color={
                                       activity.type === "booking"
                                         ? "primary"
@@ -777,8 +811,8 @@ const Analytics = () => {
                                     }
                                   />
                                 </TableCell>
-                                <TableCell>{activity.userName}</TableCell>
-                                <TableCell>{activity.description}</TableCell>
+                                <TableCell>{activity.userName || "Unknown user"}</TableCell>
+                                <TableCell>{activity.description || "—"}</TableCell>
                                 <TableCell>
                                   <Tooltip title={safeFormat(activity.timestamp, "PPpp")}>
                                     <span>{safeRelative(activity.timestamp)}</span>
@@ -792,7 +826,7 @@ const Analytics = () => {
                   <TablePagination
                     component="div"
                     count={recentActivities.length}
-                    page={page}
+                    page={Math.min(page, Math.max(0, Math.ceil(recentActivities.length / rowsPerPage) - 1))}
                     onPageChange={(_, newPage) => setPage(newPage)}
                     rowsPerPage={rowsPerPage}
                     onRowsPerPageChange={(e) => {
