@@ -1,7 +1,4 @@
 
-// src/contexts/AuthContext.jsx
-// v14.0 - Provider Verification + Login Compatibility + Auth Refresh
-
 import React, {
   createContext,
   useState,

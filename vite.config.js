@@ -1,5 +1,6 @@
 ﻿
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig } from "vitest/config";
+import { loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import fs from "fs/promises";
 import { VitePWA } from "vite-plugin-pwa";
@@ -59,6 +60,24 @@ export default defineConfig(({ mode }) => {
       .replace(/\/+$/, "")}/ws`;
 
   return {
+    // ================================
+    // TESTING CONFIGURATION
+    // ================================
+    test: {
+      environment: "jsdom",
+      globals: true,
+      setupFiles: "./src/setupTests.js",
+      css: true,
+      include: [
+        "src/**/*.{test,spec}.{js,jsx,ts,tsx}"
+      ],
+      clearMocks: true,
+      restoreMocks: true
+    },
+
+    // ================================
+    // VITE PLUGINS
+    // ================================
     plugins: [
       react({
         include: /\.(js|jsx|ts|tsx)$/
@@ -115,12 +134,18 @@ export default defineConfig(({ mode }) => {
       })
     ],
 
+    // ================================
+    // DEVELOPMENT SERVER
+    // ================================
     server: {
       port: 3000,
       host: true,
       cors: true
     },
 
+    // ================================
+    // PRODUCTION BUILD
+    // ================================
     build: {
       outDir: "dist",
       minify: "esbuild",
@@ -146,13 +171,13 @@ export default defineConfig(({ mode }) => {
       }
     },
 
+    // ================================
+    // ESBUILD
+    // ================================
     esbuild: {
       loader: "jsx",
-
       include: /src\/.*\.[jt]sx?$/,
-
       exclude: [],
-
       jsx: "automatic",
 
       drop: mode === "production"
@@ -162,6 +187,9 @@ export default defineConfig(({ mode }) => {
       legalComments: "none"
     },
 
+    // ================================
+    // DEPENDENCY OPTIMIZATION
+    // ================================
     optimizeDeps: {
       include: [
         "react",
@@ -204,6 +232,9 @@ export default defineConfig(({ mode }) => {
       }
     },
 
+    // ================================
+    // ENVIRONMENT VARIABLES
+    // ================================
     define: {
       "process.env": {
         NODE_ENV: JSON.stringify(mode),
