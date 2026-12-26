@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 
 import React, {
   createContext,
@@ -9,7 +10,14 @@ import React, {
   useMemo,
 } from "react";
 
+=======
+// v56 HYBRID PROD - Native WS + SockJS Fallback - High IQ Fix
+import React, { createContext, useContext, useEffect, useRef, useState, useCallback, useMemo } from "react";
+import SockJS from "sockjs-client";
+>>>>>>> b4b4bf8 (fix(admin): show approve and reject actions for pending providers)
 import { Client } from "@stomp/stompjs";
+import { useAuth } from "./AuthContext";
+import tokenManager from "../utils/tokenManager";
 
 // ==========================================
 // WEBSOCKET CONTEXT
@@ -29,6 +37,7 @@ export const useWebSocket = () => {
   return context;
 };
 
+<<<<<<< HEAD
 // ==========================================
 // TOKEN MANAGEMENT
 // ==========================================
@@ -76,16 +85,31 @@ const getWsUrl = () => {
     .replace(/\/quickks$/, "");
 
   return `${base}/ws`;
+=======
+const getToken = () => tokenManager.getAccessToken() || localStorage.getItem("accessToken") || localStorage.getItem("token") || localStorage.getItem("quickks_token") || null;
+
+// ✅ FIX 1: https:// -> wss://, http:// -> ws://, /ws nehmi add
+const cleanBase = () => {
+  const raw = import.meta.env.VITE_WS_URL || import.meta.env.VITE_API_WS_URL || import.meta.env.VITE_API_BASE_URL || "https://api.quickks.in";
+  return raw.replace(/\/+$/, "").replace(/\/quickks\/ws$/, "").replace(/\/ws$/, "").replace(/\/api\/v1$/, "").replace(/\/api$/, "");
+>>>>>>> b4b4bf8 (fix(admin): show approve and reject actions for pending providers)
 };
+const getNativeUrl = () => cleanBase().replace(/^https:/, "wss:").replace(/^http:/, "ws:") + "/ws";
+const getSockUrl = () => cleanBase() + "/ws";
 
 // ==========================================
 // WEBSOCKET PROVIDER
 // ==========================================
 
 export const WebSocketProvider = ({ children }) => {
+  const { isAuthenticated, user } = useAuth();
   const [status, setStatus] = useState("disconnected");
   const [isConnected, setIsConnected] = useState(false);
+<<<<<<< HEAD
 
+=======
+  const [stompClient, setStompClient] = useState(null); // ✅ FIX 2: useState, useRef nahi
+>>>>>>> b4b4bf8 (fix(admin): show approve and reject actions for pending providers)
   const clientRef = useRef(null);
   const subsRef = useRef([]);
 
@@ -93,6 +117,7 @@ export const WebSocketProvider = ({ children }) => {
   const timerRef = useRef(null);
 
   const manualCloseRef = useRef(false);
+<<<<<<< HEAD
   const enabledRef = useRef(true);
 
   const connectInternalRef = useRef(null);
@@ -178,12 +203,36 @@ export const WebSocketProvider = ({ children }) => {
       }
     }, delay);
   }, []);
+=======
+  const statusRef = useRef("disconnected");
+  const authRef = useRef(isAuthenticated);
+  authRef.current = isAuthenticated;
+
+  const setStatusBoth = (s) => { statusRef.current = s; setStatus(s); };
+
+  const clearSubs = useCallback(() => {
+    subsRef.current.forEach((s) => { try { s.unsubscribe(); } catch {} });
+    subsRef.current = [];
+  }, []);
+
+  const disconnect = useCallback(() => {
+    manualCloseRef.current = true;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    clearSubs();
+    try { clientRef.current?.deactivate(); } catch {}
+    clientRef.current = null;
+    setStompClient(null);
+    setIsConnected(false);
+    setStatusBoth("disconnected");
+  }, [clearSubs]);
+>>>>>>> b4b4bf8 (fix(admin): show approve and reject actions for pending providers)
 
   // ========================================
   // INTERNAL CONNECTION
   // ========================================
 
   const connectInternal = useCallback(() => {
+<<<<<<< HEAD
     if (
       manualCloseRef.current ||
       !enabledRef.current
@@ -255,8 +304,54 @@ export const WebSocketProvider = ({ children }) => {
           import.meta.env.VITE_ENABLE_DEBUG_LOGS === "true"
         ) {
           console.log("[STOMP DEBUG]", message);
-        }
+=======
+    if (clientRef.current?.active) return;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (!authRef.current) { setStatusBoth("auth_error"); return; }
+
+    const token = getToken();
+    if (!token) { setStatusBoth("auth_error"); return; }
+
+    manualCloseRef.current = false;
+    setStatusBoth(reconnectRef.current > 0 ? "reconnecting" : "connecting");
+    const sockUrl = getSockUrl();
+    console.log(`[WS] Connecting ${sockUrl}`);
+
+    const client = new Client({
+     
+      webSocketFactory: () => new SockJS(sockUrl, null, { transports: ["websocket", "xhr-streaming", "xhr-polling"] }),
+     ]
+      brokerURL: getNativeUrl(),
+      connectHeaders: { Authorization: `Bearer ${token}`, token },
+      heartbeatIncoming: 10000,
+      heartbeatOutgoing: 10000,
+      reconnectDelay: 0,
+      debug: () => {},
+      onConnect: () => {
+        reconnectRef.current = 0;
+        setIsConnected(true);
+        setStatusBoth("connected");
+        setStompClient(client);
+        console.log("✅ WS CONNECTED");
       },
+      onStompError: (frame) => {
+        const msg = (frame.headers?.message || frame.body || "").toLowerCase();
+        setIsConnected(false);
+        if (msg.includes("auth") || msg.includes("jwt") || msg.includes("unauthorized") || msg.includes("expired")) {
+          setStatusBoth("auth_error");
+          manualCloseRef.current = true;
+          return;
+>>>>>>> b4b4bf8 (fix(admin): show approve and reject actions for pending providers)
+        }
+        // ✅ FIX: Fakt ithech reconnect - onWebSocketClose madhe nahi, double timer nako
+        if (reconnectRef.current < 10) {
+          const delay = Math.min(1000 * Math.pow(1.5, reconnectRef.current), 30000);
+          reconnectRef.current += 1;
+          setStatusBoth("reconnecting");
+          timerRef.current = setTimeout(() => connectInternal(), delay);
+        } else setStatusBoth("failed");
+      },
+<<<<<<< HEAD
 
       // ====================================
       // CONNECT SUCCESS
@@ -277,6 +372,10 @@ export const WebSocketProvider = ({ children }) => {
         reconnectRef.current = 0;
 
         clearReconnectTimer();
+=======
+      onWebSocketClose: () => {
+        if (manualCloseRef.current) return;
+>>>>>>> b4b4bf8 (fix(admin): show approve and reject actions for pending providers)
         clearSubs();
 
         const topics = [
@@ -345,6 +444,7 @@ export const WebSocketProvider = ({ children }) => {
         ).toLowerCase();
 
         setIsConnected(false);
+<<<<<<< HEAD
 
         const authError =
           message.includes("auth") ||
@@ -777,6 +877,63 @@ export const WebSocketProvider = ({ children }) => {
   // ========================================
   // CONTEXT VALUE
   // ========================================
+=======
+        setStompClient(null);
+        if (statusRef.current === "auth_error") return;
+        if (!authRef.current) { setStatusBoth("disconnected"); return; }
+        if (reconnectRef.current < 10) {
+          const delay = Math.min(1000 * Math.pow(1.5, reconnectRef.current), 30000);
+          reconnectRef.current += 1;
+          setStatusBoth("reconnecting");
+          timerRef.current = setTimeout(() => connectInternal(), delay);
+        } else setStatusBoth("failed");
+      },
+    });
+
+    clientRef.current = client;
+    client.activate();
+  }, [clearSubs]);
+
+  const connect = useCallback(() => { manualCloseRef.current = false; reconnectRef.current = 0; connectInternal(); }, [connectInternal]);
+  const reconnect = useCallback(() => { disconnect(); setTimeout(() => { manualCloseRef.current = false; reconnectRef.current = 0; connectInternal(); }, 500); }, [disconnect, connectInternal]);
+
+  // ✅ FIX 3: isAuthenticated badalla ki connect/disconnect honar - fakt 1 da nahi
+  useEffect(() => {
+    if (import.meta.env.VITE_ENABLE_WEBSOCKET === "false") return;
+    if (isAuthenticated) {
+      const t = setTimeout(() => connectInternal(), 1000);
+      return () => clearTimeout(t);
+    } else {
+      disconnect();
+    }
+  }, [isAuthenticated, connectInternal, disconnect]);
+
+  // ✅ FIX: unload nako, pagehide vapr - Permissions Violation janar
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === "hidden") { /* WS thevaycha, disconnect nako */ } };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, []);
+
+  const sendMessage = useCallback((dest, body) => {
+    if (!clientRef.current?.connected) return false;
+    try { clientRef.current.publish({ destination: dest.startsWith("/app") ? dest : `/app${dest.startsWith("/") ? dest : `/${dest}`}`, body: JSON.stringify(body) }); return true; } catch { return false; }
+  }, []);
+
+  const subscribe = useCallback((topic, callback) => {
+    if (!clientRef.current?.connected) return null;
+    try {
+      const sub = clientRef.current.subscribe(topic, (msg) => { try { callback(JSON.parse(msg.body), msg); } catch { callback(msg.body, msg); } });
+      subsRef.current.push(sub);
+      return sub;
+    } catch { return null; }
+  }, []);
+
+  const value = useMemo(() => ({
+    isConnected, connectionStatus: status, isReady: isConnected && status === "connected",
+    connect, disconnect, reconnect, sendMessage, subscribe, stompClient,
+  }), [isConnected, status, connect, disconnect, reconnect, sendMessage, subscribe, stompClient]);
+>>>>>>> b4b4bf8 (fix(admin): show approve and reject actions for pending providers)
 
   const value = useMemo(
     () => ({
