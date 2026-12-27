@@ -48,7 +48,6 @@ export default function AdminLayout() {
   const currentTitle = useMemo(() => {
     const p = location.pathname;
     if (PAGE_TITLES[p]) return PAGE_TITLES[p];
-    // /admin/users/123 -> Users, /admin/bookings/5 -> Bookings
     const base = NAV.find((n) => p.startsWith(n.path));
     return base ? base.label : "Admin";
   }, [location.pathname]);
@@ -56,7 +55,7 @@ export default function AdminLayout() {
   const handleSignOut = useCallback(async () => {
     setAnchorUser(null);
     setMobileOpen(false);
-    try { await logout?.(); } catch { /* logout locally anyway */ }
+    try { await logout?.(); } catch {}
     navigate("/login", { replace: true });
   }, [logout, navigate]);
 
@@ -65,7 +64,6 @@ export default function AdminLayout() {
 
   const drawerContent = (
     <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      {/* Logo */}
       <Box sx={{ p: 2, display: "flex", alignItems: "center", gap: 1.5, borderBottom: `1px solid ${COLORS.border}` }}>
         <Avatar sx={{ background: "linear-gradient(135deg,#6366f1,#8b5cf6)", width: 36, height: 36 }}><FaBolt size={15} color="white" /></Avatar>
         <Box>
@@ -75,7 +73,6 @@ export default function AdminLayout() {
         {isMobile && (<IconButton size="small" onClick={closeMobile} sx={{ ml: "auto" }} aria-label="Close menu"><FaTimes size={14} /></IconButton>)}
       </Box>
 
-      {/* Nav */}
       <List sx={{ flex: 1, overflowY: "auto", py: 1, px: 1 }}>
         {NAV.map((item) => {
           const Icon = item.icon;
@@ -102,7 +99,6 @@ export default function AdminLayout() {
         })}
       </List>
 
-      {/* Bottom */}
       <Box sx={{ p: 2, borderTop: `1px solid ${COLORS.border}` }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1.5 }}>
           <Avatar sx={{ bgcolor: COLORS.primary, width: 36, height: 36, fontSize: 14, fontWeight: 700 }}>
@@ -128,7 +124,6 @@ export default function AdminLayout() {
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: COLORS.bg }}>
-      {/* Topbar */}
       <AppBar position="fixed" elevation={0} sx={{ bgcolor: "#fff", color: "#0f172a", borderBottom: `1px solid ${COLORS.border}`, width: { md: `calc(100% - ${DRAWER_WIDTH}px)` }, ml: { md: `${DRAWER_WIDTH}px` } }}>
         <Toolbar sx={{ gap: 1 }}>
           {isMobile && (<IconButton edge="start" onClick={() => setMobileOpen(true)} aria-label="Open menu"><FaBars size={16} /></IconButton>)}
@@ -138,19 +133,33 @@ export default function AdminLayout() {
         </Toolbar>
       </AppBar>
 
-      {/* Sidebar - Desktop */}
       <Box component="nav" sx={{ width: { md: DRAWER_WIDTH }, flexShrink: { md: 0 } }}>
-        <Drawer variant="temporary" open={mobileOpen} onClose={closeMobile} ModalProps={{ keepMounted: true }} sx={{ display: { xs: "block", md: "none" }, "& .MuiDrawer-paper": { width: DRAWER_WIDTH, boxSizing: "border-box" } }}>{drawerContent}</Drawer>
-        <Drawer variant="permanent" sx={{ display: { xs: "none", md: "block" }, "& .MuiDrawer-paper": { width: DRAWER_WIDTH, boxSizing: "border-box", borderRight: `1px solid ${COLORS.border}` } }} open>{drawerContent}</Drawer>
+        {isMobile ? (
+          <Drawer
+            variant="temporary"
+            open={mobileOpen}
+            onClose={closeMobile}
+            ModalProps={{ keepMounted: true }}
+            sx={{ "& .MuiDrawer-paper": { width: DRAWER_WIDTH, boxSizing: "border-box" } }}
+          >
+            {drawerContent}
+          </Drawer>
+        ) : (
+          <Drawer
+            variant="permanent"
+            open
+            sx={{ "& .MuiDrawer-paper": { width: DRAWER_WIDTH, boxSizing: "border-box", borderRight: `1px solid ${COLORS.border}` } }}
+          >
+            {drawerContent}
+          </Drawer>
+        )}
       </Box>
 
-      {/* Page Content - Outlet MUST be here, this was missing in old minimal layout */}
       <Box component="main" sx={{ flexGrow: 1, width: { md: `calc(100% - ${DRAWER_WIDTH}px)` }, p: { xs: 1.5, sm: 2, md: 2.5 }, pt: { xs: 9, md: 10 }, minWidth: 0 }}>
         <Outlet />
         <Box sx={{ mt: 4, textAlign: "center" }}><Typography variant="caption" color={COLORS.muted}>© {new Date().getFullYear()} Quickks Technologies — Admin Panel</Typography></Box>
       </Box>
 
-      {/* Account Menu */}
       <Menu anchorEl={anchorUser} open={Boolean(anchorUser)} onClose={() => setAnchorUser(null)}>
         <Box sx={{ px: 2, py: 1 }}><Typography variant="body2" fontWeight={700}>{user?.fullName || user?.name || "Admin"}</Typography><Typography variant="caption" color={COLORS.muted}>{user?.email || ""}</Typography></Box>
         <Divider />
