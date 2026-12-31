@@ -472,6 +472,7 @@ export const refreshToken = refreshAccessToken;
 
 const PROTECTED_PREFIXES = [
   "/admin",
+  "/customer",
   "/provider",
   "/dashboard",
   "/profile",
