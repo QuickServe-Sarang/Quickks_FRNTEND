@@ -22,7 +22,18 @@ import ErrorBoundary from "../ErrorBoundary";
 const LOGO_SRC = "/quickks-logo.png";
 const COLORS = { primary: "#6366f1", green: "#12a37f", orange: "#f59e0b", red: "#e5484d", blue: "#2f80ed", purple: "#8b5cf6" };
 const PIE_COLORS = [COLORS.green, COLORS.orange, COLORS.red, COLORS.blue, COLORS.purple];
-const CARD_SX = { boxSizing: "border-box", p: { xs: 2, sm: 2.5 }, border: "1px solid #e2e8f0", borderRadius: 3, minWidth: 0, bgcolor: "#fff" };
+const CARD_SX = {
+  boxSizing: "border-box",
+  p: { xs: 2, sm: 2.5 },
+  border: "1px solid var(--dash-border, #e2e8f0)",
+  borderRadius: 3,
+  minWidth: 0,
+  bgcolor: "var(--dash-card, #fff)",
+  color: "var(--dash-text, #1e293b)",
+  boxShadow: "0 4px 18px rgba(15, 23, 42, 0.045)",
+  transition: "border-color .2s ease, box-shadow .2s ease, transform .2s ease",
+  "&:hover": { boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)" },
+};
 const grid = (min) => ({ display: "grid", width: "100%", gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${min}px), 1fr))`, gap: 2.5, mb: 2.5, minWidth: 0 });
 
 const num = (v) => {
@@ -134,10 +145,18 @@ function Chart({ data, type, color = COLORS.primary, currency }) {
   return (
     <ResponsiveContainer width="100%" height={270}>
       <Root data={data} margin={{ top: 10, right: 10 }}>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} />
-        <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-        <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => (currency ? inr(v) : v)} />
-        <Tooltip formatter={(v) => [currency ? inr(v) : fmt(v), currency ? "Revenue" : "Value"]} />
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--dash-border, #e2e8f0)" />
+        <XAxis dataKey="name" tick={{ fontSize: 11, fill: "var(--dash-muted, #64748b)" }} axisLine={{ stroke: "var(--dash-border, #e2e8f0)" }} tickLine={false} />
+        <YAxis tick={{ fontSize: 11, fill: "var(--dash-muted, #64748b)" }} axisLine={false} tickLine={false} tickFormatter={(v) => (currency ? inr(v) : v)} />
+        <Tooltip
+          contentStyle={{
+            background: "var(--dash-card, #fff)",
+            border: "1px solid var(--dash-border, #e2e8f0)",
+            borderRadius: 12,
+            color: "var(--dash-text, #1e293b)",
+          }}
+          formatter={(v) => [currency ? inr(v) : fmt(v), currency ? "Revenue" : "Value"]}
+        />
         {type === "bar"
           ? <Bar dataKey="value" fill={color} radius={[5, 5, 0, 0]} maxBarSize={45} />
           : <Area type="monotone" dataKey="value" stroke={color} strokeWidth={3} fill={color} fillOpacity={0.12} />}
@@ -146,7 +165,7 @@ function Chart({ data, type, color = COLORS.primary, currency }) {
   );
 }
 
-function DashboardView() {
+function DashboardView({ darkMode = false }) {
   const navigate = useNavigate();
   const { logout } = useAuth();
   const [data, setData] = useState({});
@@ -312,7 +331,58 @@ function DashboardView() {
   const ready = state.stats === "ready";
 
   return (
-    <Box sx={{ width: "100%", maxWidth: "100%", minWidth: 0, boxSizing: "border-box" }}>
+    <Box
+      sx={{
+        width: "100%",
+        maxWidth: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
+        p: { xs: 1, sm: 2 },
+        borderRadius: { xs: 2, sm: 3 },
+        bgcolor: "var(--dash-bg)",
+        color: "var(--dash-text)",
+        transition: "background-color .25s ease, color .25s ease",
+        "--dash-bg": darkMode ? "#0f172a" : "#f8fafc",
+        "--dash-card": darkMode ? "#1e293b" : "#ffffff",
+        "--dash-border": darkMode ? "#334155" : "#e2e8f0",
+        "--dash-text": darkMode ? "#f1f5f9" : "#1e293b",
+        "--dash-muted": darkMode ? "#94a3b8" : "#64748b",
+        "--dash-table-head": darkMode ? "#273449" : "#f1f5f9",
+        "& .MuiTypography-root": { color: "var(--dash-text)" },
+        "& .MuiTypography-colorTextSecondary": { color: "var(--dash-muted)" },
+        "& .MuiTableCell-root": {
+          color: "var(--dash-text)",
+          borderColor: "var(--dash-border)",
+        },
+        "& .MuiTableHead-root .MuiTableCell-root": {
+          bgcolor: "var(--dash-table-head)",
+          fontWeight: 800,
+          whiteSpace: "nowrap",
+        },
+        "& .MuiTableBody-root .MuiTableRow-root:hover": {
+          bgcolor: darkMode ? "#273449" : "#f8fafc",
+        },
+        "& .MuiOutlinedInput-root": {
+          color: "var(--dash-text)",
+          bgcolor: "var(--dash-card)",
+          "& fieldset": { borderColor: "var(--dash-border)" },
+          "&:hover fieldset": { borderColor: darkMode ? "#64748b" : "#94a3b8" },
+        },
+        "& .MuiInputBase-input::placeholder": {
+          color: "var(--dash-muted)",
+          opacity: 1,
+        },
+        "& .MuiToggleButton-root": {
+          color: "var(--dash-text)",
+          borderColor: "var(--dash-border)",
+        },
+        "& .MuiToggleButton-root.Mui-selected": {
+          bgcolor: darkMode ? "#3730a3" : "#eef2ff",
+          color: darkMode ? "#fff" : "#4338ca",
+        },
+        "& .MuiIconButton-root": { color: "var(--dash-muted)" },
+      }}
+    >
       {/* Hides the page's horizontal scrollbar while the dashboard is open */}
       <GlobalStyles styles={{ "html, body": { overflowX: "hidden" } }} />
 
@@ -343,7 +413,20 @@ function DashboardView() {
       <Box sx={grid(200)}>
         {cards.map((c) => (
           <Paper key={c.title} component="button" type="button" elevation={0} onClick={() => navigate(c.path)}
-            sx={{ ...CARD_SX, width: "100%", textAlign: "left", cursor: "pointer", font: "inherit", "&:hover": { borderColor: c.color } }}>
+            sx={{
+              ...CARD_SX,
+              width: "100%",
+              textAlign: "left",
+              cursor: "pointer",
+              font: "inherit",
+              appearance: "none",
+              "&:hover": {
+                borderColor: c.color,
+                transform: "translateY(-3px)",
+                boxShadow: "0 12px 28px rgba(15, 23, 42, 0.10)",
+              },
+              "&:focus-visible": { outline: `3px solid ${c.color}`, outlineOffset: 2 },
+            }}>
             <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
               <Typography variant="body2" color="text.secondary" fontWeight={600}>{c.title}</Typography>
               <c.icon size={20} color={c.color} style={{ flexShrink: 0 }} />
@@ -451,7 +534,7 @@ function DashboardView() {
         <Typography variant="body2" color="text.secondary">© 2026 Quickks. Fast. Reliable. On Time.</Typography>
       </Box>
 
-      <Menu anchorEl={bell} open={Boolean(bell)} onClose={() => setBell(null)} PaperProps={{ sx: { width: 320, maxHeight: 420 } }}>
+      <Menu anchorEl={bell} open={Boolean(bell)} onClose={() => setBell(null)} PaperProps={{ sx: { width: 320, maxHeight: 420, bgcolor: darkMode ? "#1e293b" : "#fff", color: darkMode ? "#f1f5f9" : "#1e293b", border: "1px solid var(--dash-border, #e2e8f0)" } }}>
         {!alerts.length && <MenuItem disabled>No notifications available</MenuItem>}
         {alerts.length > 0 && <MenuItem onClick={() => markAllAlertsAsRead?.()}>Mark all as read</MenuItem>}
         {alerts.slice(0, 15).map((a, i) => (
@@ -462,7 +545,7 @@ function DashboardView() {
         ))}
       </Menu>
 
-      <Menu anchorEl={exportMenu} open={Boolean(exportMenu)} onClose={() => setExportMenu(null)}>
+      <Menu anchorEl={exportMenu} open={Boolean(exportMenu)} onClose={() => setExportMenu(null)} PaperProps={{ sx: { bgcolor: darkMode ? "#1e293b" : "#fff", color: darkMode ? "#f1f5f9" : "#1e293b" } }}>
         <MenuItem onClick={() => download("summary", [["Metric", "Value"], ...Object.entries(stats)])}>Summary CSV</MenuItem>
         <MenuItem onClick={() => download("bookings", [["ID", "Customer", "Service", "Amount", "Status", "Created"], ...bookings.map((b) => [b.id, b.customer, b.service, b.amount, b.status, b.createdAt])])}>Bookings CSV</MenuItem>
         <MenuItem onClick={() => download("revenue", [["Period", "Revenue"], ...revenue.map((r) => [r.name, r.value])])}>Revenue CSV</MenuItem>
@@ -473,10 +556,10 @@ function DashboardView() {
   );
 }
 
-export default function AdminDashboard() {
+export default function AdminDashboard({ darkMode = false }) {
   return (
     <ErrorBoundary>
-      <DashboardView />
+      <DashboardView darkMode={darkMode} />
     </ErrorBoundary>
   );
 }
