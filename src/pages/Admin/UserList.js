@@ -32,6 +32,7 @@ const StatusBadge = ({ status }) => (
 
 const Toast = ({ message, type, onClose }) => {
   useEffect(() => {
+    if (!message) return undefined;
     const timer = setTimeout(onClose, 5000);
     return () => clearTimeout(timer);
   }, [message, onClose]);
