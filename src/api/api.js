@@ -1,11 +1,16 @@
 
 import axios from "axios";
 
+/* =====================================================
+   ENVIRONMENT & API URL CONFIGURATION
+===================================================== */
+
 const isBrowser = typeof window !== "undefined";
 const env = import.meta.env || {};
 
 const clean = (v) => {
-  if (!v) return "";
+  if (v === null || v === undefined) return "";
+
   return String(v)
     .trim()
     .replace(/^"+|"+$/g, "")
@@ -31,9 +36,12 @@ const RAW_API_RAW = clean(
 const RAW_API_DEDUPED = dedupApiV1(RAW_API_RAW);
 
 const normalizeApiBase = (raw) => {
-  if (!raw) return "https://api.quickks.in/api/v1";
+  if (!raw) {
+    return "https://api.quickks.in/api/v1";
+  }
 
   let url = raw.replace(/\/+$/, "");
+
   url = url
     .replace(/\/quickks$/i, "")
     .replace(/\/quickks\/api\/v1$/i, "/api/v1");
@@ -47,48 +55,78 @@ const normalizeApiBase = (raw) => {
 
 export const API_BASE_URL = normalizeApiBase(RAW_API_DEDUPED);
 
-export const API_ORIGIN = API_BASE_URL
-  .replace(/\/api\/v1\/?$/i, "")
-  .replace(/\/+$/, "") || "https://api.quickks.in";
+export const API_ORIGIN =
+  API_BASE_URL
+    .replace(/\/api\/v1\/?$/i, "")
+    .replace(/\/+$/, "") || "https://api.quickks.in";
 
-export const WS_URL = clean(env.VITE_WS_URL) || `${API_ORIGIN}/ws`;
+export const WS_URL =
+  clean(env.VITE_WS_URL) || `${API_ORIGIN}/ws`;
+
 export const SOCKJS_BASE = API_ORIGIN;
+
+
+/* =====================================================
+   LOCAL STORAGE KEYS
+===================================================== */
 
 const KEYS = {
   ACCESS: "accessToken",
   REFRESH: "refreshToken",
   USER: "user",
+
   LEGACY_A: "quickks_access",
   LEGACY_R: "quickks_refresh",
   LEGACY_U: "quickks_user",
+
   LEGACY_TOKEN: "quickks_token",
   LEGACY_TOKEN2: "token",
 };
 
-const safeGet = (k) => {
+
+/* =====================================================
+   SAFE LOCAL STORAGE HELPERS
+===================================================== */
+
+const safeGet = (key) => {
   try {
-    return isBrowser ? localStorage.getItem(k) : null;
+    return isBrowser ? localStorage.getItem(key) : null;
   } catch {
     return null;
   }
 };
 
-const safeSet = (k, v) => {
+const safeSet = (key, value) => {
   try {
-    if (isBrowser) {
-      v ? localStorage.setItem(k, v) : localStorage.removeItem(k);
+    if (!isBrowser) return;
+
+    if (value) {
+      localStorage.setItem(key, String(value));
+    } else {
+      localStorage.removeItem(key);
     }
   } catch {}
 };
 
-const safeRemove = (...ks) => {
+const safeRemove = (...keys) => {
   try {
-    ks.forEach((k) => isBrowser && localStorage.removeItem(k));
+    keys.forEach((key) => {
+      if (isBrowser) {
+        localStorage.removeItem(key);
+      }
+    });
   } catch {}
 };
 
-const sanitizeUser = (u) => {
-  if (!u || typeof u !== "object") return null;
+
+/* =====================================================
+   USER SANITIZATION
+===================================================== */
+
+const sanitizeUser = (user) => {
+  if (!user || typeof user !== "object") {
+    return null;
+  }
 
   const allowed = [
     "id",
@@ -104,38 +142,53 @@ const sanitizeUser = (u) => {
     "phone",
     "enabled",
     "isVerified",
+
+    // Admin user status fields
+    "status",
+    "isActive",
   ];
 
-  const out = {};
+  const output = {};
 
-  for (const k of allowed) {
-    if (u[k] !== undefined) out[k] = u[k];
+  for (const key of allowed) {
+    if (user[key] !== undefined) {
+      output[key] = user[key];
+    }
   }
 
-  return Object.keys(out).length ? out : null;
+  return Object.keys(output).length ? output : null;
 };
+
+
+/* =====================================================
+   TOKEN MANAGER
+===================================================== */
 
 export const TokenManager = {
   getAccessToken: () => {
-    const t =
+    const token =
       safeGet(KEYS.ACCESS) ||
       safeGet(KEYS.LEGACY_A) ||
       safeGet(KEYS.LEGACY_TOKEN) ||
       safeGet(KEYS.LEGACY_TOKEN2);
 
-    if (!t || t.length < 20) return null;
+    if (!token || token.length < 20) {
+      return null;
+    }
 
-    return t;
+    return token;
   },
 
   getRefreshToken: () => {
-    const t =
+    const token =
       safeGet(KEYS.REFRESH) ||
       safeGet(KEYS.LEGACY_R);
 
-    if (!t || t.length < 20) return null;
+    if (!token || token.length < 20) {
+      return null;
+    }
 
-    return t;
+    return token;
   },
 
   getUser: () => {
@@ -144,7 +197,11 @@ export const TokenManager = {
         safeGet(KEYS.USER) ||
         safeGet(KEYS.LEGACY_U);
 
-      if (!raw || raw === "undefined" || raw === "null") {
+      if (
+        !raw ||
+        raw === "undefined" ||
+        raw === "null"
+      ) {
         return null;
       }
 
@@ -157,29 +214,37 @@ export const TokenManager = {
     }
   },
 
-  setTokens: (a, r) => {
-    if (a && typeof a === "string" && a.length > 20) {
-      safeSet(KEYS.ACCESS, a);
-      safeSet(KEYS.LEGACY_A, a);
-      safeSet(KEYS.LEGACY_TOKEN, a);
+  setTokens: (accessToken, refreshToken) => {
+    if (
+      accessToken &&
+      typeof accessToken === "string" &&
+      accessToken.length > 20
+    ) {
+      safeSet(KEYS.ACCESS, accessToken);
+      safeSet(KEYS.LEGACY_A, accessToken);
+      safeSet(KEYS.LEGACY_TOKEN, accessToken);
     }
 
-    if (r && typeof r === "string" && r.length > 20) {
-      safeSet(KEYS.REFRESH, r);
-      safeSet(KEYS.LEGACY_R, r);
+    if (
+      refreshToken &&
+      typeof refreshToken === "string" &&
+      refreshToken.length > 20
+    ) {
+      safeSet(KEYS.REFRESH, refreshToken);
+      safeSet(KEYS.LEGACY_R, refreshToken);
     }
   },
 
-  setUser: (u) => {
-    const s = sanitizeUser(u);
+  setUser: (user) => {
+    const sanitized = sanitizeUser(user);
 
-    if (!s) return;
+    if (!sanitized) return;
 
     try {
-      const str = JSON.stringify(s);
+      const value = JSON.stringify(sanitized);
 
-      safeSet(KEYS.USER, str);
-      safeSet(KEYS.LEGACY_U, str);
+      safeSet(KEYS.USER, value);
+      safeSet(KEYS.LEGACY_U, value);
     } catch {}
   },
 
@@ -195,36 +260,44 @@ export const TokenManager = {
       KEYS.LEGACY_TOKEN2
     ),
 
-  isAuthenticated: () => !!TokenManager.getAccessToken(),
+  isAuthenticated: () =>
+    !!TokenManager.getAccessToken(),
 
   hasRole: (role) => {
     const user = TokenManager.getUser();
 
     if (!user) return false;
 
-    const r = String(user.role || "")
+    const userRole = String(user.role || "")
       .toUpperCase()
       .replace(/^ROLE_/, "");
 
-    return (
-      r === String(role)
-        .toUpperCase()
-        .replace(/^ROLE_/, "")
-    );
+    const expectedRole = String(role)
+      .toUpperCase()
+      .replace(/^ROLE_/, "");
+
+    return userRole === expectedRole;
   },
 };
 
 export const tokenManager = TokenManager;
 
 
+/* =====================================================
+   JWT EXPIRY CHECK
+===================================================== */
 
 const isTokenExpired = (token) => {
   try {
-    if (!token || typeof token !== "string") return true;
+    if (!token || typeof token !== "string") {
+      return true;
+    }
 
     const parts = token.split(".");
 
-    if (parts.length !== 3) return true;
+    if (parts.length !== 3) {
+      return true;
+    }
 
     const base64 = parts[1]
       .replace(/-/g, "+")
@@ -237,7 +310,9 @@ const isTokenExpired = (token) => {
 
     const payload = JSON.parse(atob(padded));
 
-    if (!payload.exp) return true;
+    if (!payload.exp) {
+      return true;
+    }
 
     return payload.exp * 1000 < Date.now() + 5000;
   } catch {
@@ -246,19 +321,27 @@ const isTokenExpired = (token) => {
 };
 
 
+/* =====================================================
+   AXIOS INSTANCE
+===================================================== */
 
 const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 20000,
+
   headers: {
     "Content-Type": "application/json",
     Accept: "application/json",
     "X-Requested-With": "XMLHttpRequest",
   },
+
   withCredentials: false,
 });
 
 
+/* =====================================================
+   REQUEST INTERCEPTOR
+===================================================== */
 
 api.interceptors.request.use(
   (config) => {
@@ -291,55 +374,90 @@ api.interceptors.request.use(
 );
 
 
+/* =====================================================
+   SHARED TOKEN REFRESH
+   Only ONE refresh request at a time.
+===================================================== */
 
 let refreshPromise = null;
-let failedQueue = [];
 
-const processQueue = (err, token = null) => {
-  failedQueue.forEach((p) => {
-    if (err) {
-      p.reject(err);
-    } else {
-      p.resolve(token);
+/**
+ * Actual refresh API call.
+ * Uses plain axios so it does not trigger the api
+ * response interceptor again.
+ */
+const performTokenRefresh = async () => {
+  const refreshTokenValue = TokenManager.getRefreshToken();
+
+  if (!refreshTokenValue) {
+    throw new Error("No refresh token available");
+  }
+
+  const response = await axios.post(
+    `${API_BASE_URL}/auth/refresh`,
+    {
+      refreshToken: refreshTokenValue,
+    },
+    {
+      timeout: 8000,
+
+      headers: {
+        "Content-Type": "application/json",
+      },
     }
-  });
+  );
 
-  failedQueue = [];
+  const body = response.data?.data || response.data || {};
+
+  const newAccessToken =
+    body.accessToken || body.token;
+
+  const newRefreshToken =
+    body.refreshToken || refreshTokenValue;
+
+  if (!newAccessToken) {
+    throw new Error("Refresh response does not contain access token");
+  }
+
+  TokenManager.setTokens(
+    newAccessToken,
+    newRefreshToken
+  );
+
+  if (body.user) {
+    TokenManager.setUser(body.user);
+  }
+
+  return newAccessToken;
 };
 
 
+/**
+ * Shared refresh promise.
+ * Every request waits for the same refresh operation.
+ */
+const getSharedRefresh = () => {
+  if (!refreshPromise) {
+    refreshPromise = performTokenRefresh().finally(() => {
+      refreshPromise = null;
+    });
+  }
 
+  return refreshPromise;
+};
+
+
+/**
+ * Exported refresh function.
+ * Used by WebSocket or other frontend components.
+ *
+ * Returns:
+ * - access token when refresh succeeds
+ * - null when refresh fails
+ */
 export const refreshAccessToken = async () => {
-  const rt = TokenManager.getRefreshToken();
-
-  if (!rt) return null;
-
   try {
-    const res = await axios.post(
-      `${API_BASE_URL}/auth/refresh`,
-      { refreshToken: rt },
-      {
-        timeout: 8000,
-        headers: {
-          "Content-Type": "application/json",
-        },
-      }
-    );
-
-    const body = res.data?.data || res.data || {};
-
-    const newAccess = body.accessToken || body.token;
-    const newRefresh = body.refreshToken || rt;
-
-    if (!newAccess) return null;
-
-    TokenManager.setTokens(newAccess, newRefresh);
-
-    if (body.user) {
-      TokenManager.setUser(body.user);
-    }
-
-    return newAccess;
+    return await getSharedRefresh();
   } catch {
     return null;
   }
@@ -348,9 +466,13 @@ export const refreshAccessToken = async () => {
 export const refreshToken = refreshAccessToken;
 
 
+/* =====================================================
+   LOGIN REDIRECT CONFIGURATION
+===================================================== */
 
 const PROTECTED_PREFIXES = [
   "/admin",
+  "/customer",
   "/provider",
   "/dashboard",
   "/profile",
@@ -359,7 +481,9 @@ const PROTECTED_PREFIXES = [
 ];
 
 const shouldRedirectToLogin = () => {
-  if (!isBrowser) return false;
+  if (!isBrowser) {
+    return false;
+  }
 
   const path = window.location.pathname;
 
@@ -371,15 +495,19 @@ const shouldRedirectToLogin = () => {
     return false;
   }
 
-  return PROTECTED_PREFIXES.some((p) =>
-    path.startsWith(p)
+  return PROTECTED_PREFIXES.some((prefix) =>
+    path.startsWith(prefix)
   );
 };
 
 
+/* =====================================================
+   RESPONSE INTERCEPTOR
+   Only ONE response interceptor.
+===================================================== */
 
 api.interceptors.response.use(
-  (res) => res,
+  (response) => response,
 
   async (error) => {
     const original = error.config;
@@ -390,9 +518,7 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    /* CHANGE 2: COMPLETE AUTH URL LIST */
-
-    const isAuth =
+    const isAuthRequest =
       url.includes("/auth/login") ||
       url.includes("/auth/refresh") ||
       url.includes("/auth/register") ||
@@ -403,102 +529,53 @@ api.interceptors.response.use(
       url.includes("/auth/reset-password");
 
     if (
-      status === 401 &&
-      !original._retry &&
-      !isAuth
+      status !== 401 ||
+      original._retry ||
+      isAuthRequest
     ) {
-      /* CHANGE 3: QUEUED REQUEST LA _retry = true */
-
-      if (refreshPromise) {
-        original._retry = true;
-
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        }).then((t) => {
-          original.headers = original.headers || {};
-          original.headers.Authorization = `Bearer ${t}`;
-
-          return api(original);
-        });
-      }
-
-      original._retry = true;
-
-      refreshPromise = (async () => {
-        try {
-          const rt = TokenManager.getRefreshToken();
-
-          if (!rt) {
-            throw new Error("No refresh token available");
-          }
-
-          const res = await axios.post(
-            `${API_BASE_URL}/auth/refresh`,
-            { refreshToken: rt },
-            {
-              timeout: 8000,
-              headers: {
-                "Content-Type": "application/json",
-              },
-            }
-          );
-
-          const body = res.data?.data || res.data || {};
-
-          const newAccess = body.accessToken || body.token;
-          const newRefresh = body.refreshToken || rt;
-
-          if (!newAccess) {
-            throw new Error("Refresh failed");
-          }
-
-          TokenManager.setTokens(newAccess, newRefresh);
-
-          if (body.user) {
-            TokenManager.setUser(body.user);
-          }
-
-          processQueue(null, newAccess);
-
-          return newAccess;
-        } catch (e) {
-          processQueue(e, null);
-
-          TokenManager.removeTokens();
-
-          /* CHANGE 4: ONLY PROTECTED PAGE REDIRECT */
-
-          if (shouldRedirectToLogin()) {
-            window.location.href = "/login?expired=true";
-          }
-
-          throw e;
-        } finally {
-          refreshPromise = null;
-        }
-      })();
-
-      try {
-        const newToken = await refreshPromise;
-
-        original.headers = original.headers || {};
-        original.headers.Authorization = `Bearer ${newToken}`;
-
-        return api(original);
-      } catch (e) {
-        return Promise.reject(e);
-      }
+      return Promise.reject(error);
     }
 
-    return Promise.reject(error);
+    // Prevent the same request from retrying repeatedly.
+    original._retry = true;
+
+    try {
+      // All simultaneous 401 requests share one refresh call.
+      const newAccessToken = await getSharedRefresh();
+
+      if (!newAccessToken) {
+        throw new Error("Unable to refresh access token");
+      }
+
+      original.headers = original.headers || {};
+
+      original.headers.Authorization =
+        `Bearer ${newAccessToken}`;
+
+      // Retry original request with new token.
+      return api(original);
+
+    } catch (refreshError) {
+      TokenManager.removeTokens();
+
+      if (shouldRedirectToLogin()) {
+        window.location.href = "/login?expired=true";
+      }
+
+      return Promise.reject(refreshError);
+    }
   }
 );
 
 
-const extractPayload = (res) => {
-  if (!res) return null;
+/* =====================================================
+   RESPONSE DATA HELPERS
+===================================================== */
 
-  const root = res.data ?? res;
+const extractPayload = (response) => {
+  if (!response) return null;
+
+  const root = response.data ?? response;
 
   if (!root) return null;
 
@@ -511,7 +588,10 @@ const extractPayload = (res) => {
       inner.data !== undefined &&
       !Array.isArray(inner)
     ) {
-      if (inner.data !== null && typeof inner.data === "object") {
+      if (
+        inner.data !== null &&
+        typeof inner.data === "object"
+      ) {
         return inner.data;
       }
     }
@@ -522,34 +602,56 @@ const extractPayload = (res) => {
   return root;
 };
 
-const toChartArray = (payload) => {
-  if (payload == null) return [];
 
-  if (Array.isArray(payload)) return payload;
+/* =====================================================
+   CHART ARRAY HELPER
+===================================================== */
+
+const toChartArray = (payload) => {
+  if (payload == null) {
+    return [];
+  }
+
+  if (Array.isArray(payload)) {
+    return payload;
+  }
 
   if (typeof payload === "object") {
-    if (Array.isArray(payload.content)) return payload.content;
-    if (Array.isArray(payload.items)) return payload.items;
-    if (Array.isArray(payload.results)) return payload.results;
-    if (Array.isArray(payload.data)) return payload.data;
+    if (Array.isArray(payload.content)) {
+      return payload.content;
+    }
+
+    if (Array.isArray(payload.items)) {
+      return payload.items;
+    }
+
+    if (Array.isArray(payload.results)) {
+      return payload.results;
+    }
+
+    if (Array.isArray(payload.data)) {
+      return payload.data;
+    }
 
     const entries = Object.entries(payload);
 
     if (
       entries.length > 0 &&
       entries.every(
-        ([, v]) =>
-          typeof v === "number" ||
-          typeof v === "string"
+        ([, value]) =>
+          typeof value === "number" ||
+          typeof value === "string"
       )
     ) {
       return entries.map(([name, value]) => ({
         name,
         label: name,
+
         value:
           typeof value === "number"
             ? value
             : Number(value) || 0,
+
         count:
           typeof value === "number"
             ? value
@@ -561,9 +663,9 @@ const toChartArray = (payload) => {
       entries.length > 0 &&
       typeof entries[0][1] === "object"
     ) {
-      return entries.map(([k, v]) => ({
-        name: k,
-        ...(typeof v === "object" ? v : { value: v }),
+      return entries.map(([key, value]) => ({
+        name: key,
+        ...(typeof value === "object" ? value : { value }),
       }));
     }
   }
@@ -571,34 +673,52 @@ const toChartArray = (payload) => {
   return [];
 };
 
-const unwrapArray = (res) => {
-  const payload = extractPayload(res);
 
-  if (payload == null) return [];
+/* =====================================================
+   ARRAY / OBJECT / GENERAL UNWRAPPERS
+===================================================== */
 
-  if (Array.isArray(payload)) return payload;
+const unwrapArray = (response) => {
+  const payload = extractPayload(response);
+
+  if (payload == null) {
+    return [];
+  }
+
+  if (Array.isArray(payload)) {
+    return payload;
+  }
 
   return toChartArray(payload);
 };
 
-const unwrapObject = (res) => {
-  const payload = extractPayload(res);
+const unwrapObject = (response) => {
+  const payload = extractPayload(response);
 
-  if (payload == null) return {};
+  if (payload == null) {
+    return {};
+  }
 
-  if (Array.isArray(payload)) return payload[0] || {};
+  if (Array.isArray(payload)) {
+    return payload[0] || {};
+  }
 
   return payload;
 };
 
-const unwrap = (res) => {
-  const payload = extractPayload(res);
+const unwrap = (response) => {
+  const payload = extractPayload(response);
 
   return payload ?? [];
 };
 
-const unwrapPaginated = (res) => {
-  const payload = extractPayload(res);
+
+/* =====================================================
+   PAGINATION UNWRAPPER
+===================================================== */
+
+const unwrapPaginated = (response) => {
+  const payload = extractPayload(response);
 
   if (!payload) {
     return {
@@ -616,19 +736,34 @@ const unwrapPaginated = (res) => {
     };
   }
 
+  const content =
+    Array.isArray(payload.content)
+      ? payload.content
+      : Array.isArray(payload.data)
+        ? payload.data
+        : Array.isArray(payload.items)
+          ? payload.items
+          : [];
+
   return {
-    content: payload.content || payload.data || payload.items || [],
+    ...payload,
+
+    content,
+
     totalElements:
       payload.totalElements ??
       payload.total ??
-      payload.content?.length ??
-      0,
-    totalPages: payload.totalPages ?? 1,
-    ...payload,
+      content.length,
+
+    totalPages:
+      payload.totalPages ?? 1,
   };
 };
 
 
+/* =====================================================
+   WEBSOCKET CONFIGURATION
+===================================================== */
 
 export const wsConfig = {
   getWsUrl: () => WS_URL,
@@ -642,21 +777,25 @@ export const wsConfig = {
 };
 
 
+/* =====================================================
+   HEALTH CHECK
+===================================================== */
 
 export const checkHealth = async () => {
   try {
-    const res = await api.get("/auth/ping", {
+    const response = await api.get("/auth/ping", {
       timeout: 4000,
       validateStatus: () => true,
     });
 
     return {
-      online: res.status < 500,
-      status: res.status,
+      online: response.status < 500,
+      status: response.status,
     };
+
   } catch {
     try {
-      const res2 = await axios.get(
+      const response = await axios.get(
         `${API_ORIGIN}/actuator/health`,
         {
           timeout: 4000,
@@ -665,9 +804,10 @@ export const checkHealth = async () => {
       );
 
       return {
-        online: res2.status < 500,
-        status: res2.status,
+        online: response.status < 500,
+        status: response.status,
       };
+
     } catch {
       return {
         online: false,
@@ -678,6 +818,9 @@ export const checkHealth = async () => {
 };
 
 
+/* =====================================================
+   API ENDPOINTS
+===================================================== */
 
 export const API_ENDPOINTS = {
   AUTH: {
@@ -689,6 +832,9 @@ export const API_ENDPOINTS = {
     ME: "/auth/me",
     PING: "/auth/ping",
     LOGOUT: "/auth/logout",
+
+    FORGOT_PASSWORD: "/auth/forgot-password",
+    RESET_PASSWORD: "/auth/reset-password",
   },
 
   HOME: {
@@ -729,6 +875,9 @@ export const API_ENDPOINTS = {
 };
 
 
+/* =====================================================
+   ADMIN SERVICE
+===================================================== */
 
 export const adminService = {
   // Dashboard
@@ -772,6 +921,7 @@ export const adminService = {
       signal,
     }).then(unwrapArray),
 
+
   // Compatibility aliases
 
   getProviderDistributionCompat: (signal) =>
@@ -808,6 +958,7 @@ export const adminService = {
       params,
       signal,
     }).then(unwrapArray),
+
 
   // Users
 
@@ -855,6 +1006,7 @@ export const adminService = {
       responseType: "blob",
     }),
 
+
   // Providers and Bookings
 
   getProviders: (params, signal) =>
@@ -871,6 +1023,9 @@ export const adminService = {
 };
 
 
+/* =====================================================
+   HOME SERVICE
+===================================================== */
 
 export const homeService = {
   getStats: (signal) =>
@@ -893,6 +1048,9 @@ export const homeService = {
 };
 
 
+/* =====================================================
+   AUTH SERVICE
+===================================================== */
 
 export const authService = {
   login: (data, signal) =>
@@ -925,23 +1083,52 @@ export const authService = {
     const refreshTokenValue = TokenManager.getRefreshToken();
 
     try {
-      await api.post(
-        API_ENDPOINTS.AUTH.LOGOUT,
-        {
-          refreshToken: refreshTokenValue,
-        }
-      );
-    } catch {}
-
-    TokenManager.removeTokens();
+      if (refreshTokenValue) {
+        await api.post(
+          API_ENDPOINTS.AUTH.LOGOUT,
+          {
+            refreshToken: refreshTokenValue,
+          }
+        );
+      }
+    } catch {
+      // Local logout should continue even if API logout fails.
+    } finally {
+      TokenManager.removeTokens();
+    }
 
     return {
       message: "Logged out",
     };
   },
+
+  forgotPassword: (data, signal) =>
+    api.post(
+      API_ENDPOINTS.AUTH.FORGOT_PASSWORD,
+      data,
+      { signal }
+    ).then(unwrap),
+
+  resetPassword: (data, signal) =>
+    api.post(
+      API_ENDPOINTS.AUTH.RESET_PASSWORD,
+      data,
+      { signal }
+    ).then(unwrap),
 };
 
+
+/* =====================================================
+   SERVICE ALIASES
+===================================================== */
+
 export const dashboardService = adminService;
+
 export const userService = adminService;
+
+
+/* =====================================================
+   DEFAULT EXPORT
+===================================================== */
 
 export default api;
